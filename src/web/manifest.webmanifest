@@ -1,0 +1,19 @@
+{
+  "name": "Terres d'Estran",
+  "short_name": "Estran",
+  "description": "Jeu de plateau de colonisation d'une île, contre deux ou trois bots.",
+  "lang": "fr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#3b2112",
+  "theme_color": "#3b2112",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

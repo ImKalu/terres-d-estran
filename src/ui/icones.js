@@ -1,0 +1,99 @@
+// Dessins vectoriels du jeu : ressources, cartes, pièces. Tout est tracé ici, aucune image externe.
+
+export const COULEURS_RESSOURCES = {
+  bois: { fond: '#2f6d46', clair: '#5b9a6b', nom: 'Bois' },
+  terre: { fond: '#b5512c', clair: '#d98358', nom: 'Terre' },
+  betail: { fond: '#79a83c', clair: '#b5d77f', nom: 'Bétail' },
+  cereales: { fond: '#d39a1e', clair: '#f0c75a', nom: 'Céréales' },
+  minerais: { fond: '#5f6f85', clair: '#9aa9bc', nom: 'Minerais' },
+};
+
+export const COULEURS_JOUEURS = {
+  carmin: { nom: 'Carmin', base: '#c0242f', clair: '#e9676d', fonce: '#6f0f17', texte: '#ffffff' },
+  bleu: { nom: 'Bleu', base: '#1f5cc0', clair: '#6ea0f0', fonce: '#0e3270', texte: '#ffffff' },
+  blanc: { nom: 'Blanc', base: '#f5f1e6', clair: '#ffffff', fonce: '#57503f', texte: '#2a211b' },
+  violet: { nom: 'Violet', base: '#7b3fae', clair: '#b184dc', fonce: '#431c66', texte: '#ffffff' },
+  noir: { nom: 'Noir', base: '#363a45', clair: '#7f8698', fonce: '#14161b', texte: '#ffffff' },
+  orange: { nom: 'Orange', base: '#e8730c', clair: '#ffb066', fonce: '#8a3f00', texte: '#231405' },
+  rose: { nom: 'Rose', base: '#dd4f94', clair: '#ff9cc8', fonce: '#7d1f4d', texte: '#ffffff' },
+  turquoise: { nom: 'Turquoise', base: '#0f9a98', clair: '#6fdcd6', fonce: '#075250', texte: '#ffffff' },
+  citron: { nom: 'Citron', base: '#e9dc1f', clair: '#fff89a', fonce: '#8a8000', texte: '#2a2500' },
+};
+// Couleurs trop voisines pour se côtoyer sur le même plateau.
+const VOISINES = { carmin: ['rose', 'orange'], rose: ['carmin', 'violet'], violet: ['rose'], bleu: ['turquoise'], turquoise: ['bleu'], orange: ['carmin'], blanc: ['citron'], citron: ['blanc'], noir: [] };
+// Couleurs des bots : les plus distinctes possible de celle choisie par le joueur.
+export const couleursBots = (choisie) =>
+  ['bleu', 'blanc', 'violet', 'carmin', 'noir'].filter((c) => c !== choisie && !VOISINES[choisie].includes(c)).slice(0, 3);
+
+const grain = (x, y, a) => `<ellipse cx="${x}" cy="${y}" rx="4.3" ry="7.6" transform="rotate(${a} ${x} ${y})"/>`;
+
+// Tracés dans un carré de 48 × 48, remplis avec la couleur courante.
+const TRACES = {
+  bois: '<path d="M24 3 34.5 17.5H29.8L38.5 29.5H32.4L42 42H27.2V46.5H20.8V42H6L15.6 29.5H9.5L18.2 17.5H13.5Z"/>',
+  cereales: `<path d="M22.6 18h2.8v29h-2.8z"/>${grain(24, 8.5, 0)}${[15, 23.5, 32].map((y) => grain(15.6, y, -34) + grain(32.4, y, 34)).join('')}`,
+  betail: '<path d="M14 33h4.6v11H14zM30 33h4.6v11H30z"/><circle cx="17" cy="20" r="8"/><circle cx="26" cy="16.5" r="8.6"/><circle cx="35" cy="20.5" r="8"/><circle cx="37" cy="28" r="6.6"/><circle cx="20" cy="28.5" r="8.4"/><circle cx="30" cy="29" r="8.4"/><path d="M9.5 15.5c4 0 6.6 2.8 6.6 7.2S13 32 9 32s-6.500-3.800-6.500-8.500 3-8 7-8z" stroke="var(--trait,#0000)" stroke-width="2"/>',
+  terre: '<rect x="13" y="8" width="22" height="13" rx="2.2"/><rect x="2" y="24" width="21" height="14" rx="2.200"/><rect x="25.500" y="24" width="20.500" height="14" rx="2.200"/>',
+  minerais: '<path d="M18 5 30 12 27.500 26 13 28 6 16Z"/><path d="M33 17.500 44 25 42.500 39 30 44 24 31 30.500 28Z"/><path d="M8 31.500 20.500 31 26 42.500 13 45 4 39Z"/>',
+  chevalier: '<path fill-rule="evenodd" d="M24 3c6 4 12 5.500 18 5.500C42 26 36 39 24 46 12 39 6 26 6 8.500 12 8.500 18 7 24 3Zm-2.500 10v9H14v5h7.500v12h5V27H34v-5h-7.500v-9z"/>',
+  point: '<path d="M19 18h10l3.500 26h-17z"/><path d="M17 11h14v5H17z"/><path d="M24 2l7 7H17z"/><path d="M3 8l11 4v2L3 13zM45 8l-11 4v2l11-1z"/><path d="M11 45h26v2.500H11z"/>',
+  routes: '<path d="M8 46 18 4h4l-3 42zM40 46 30 4h-4l3 42z"/><path d="M23 6h2v7h-2zM22.700 18h2.600v8h-2.600zM22.400 31h3.200v10h-3.200z"/>',
+  innovation: '<path fill-rule="evenodd" d="M24 3c8.500 0 15 6.300 15 14.600 0 5.600-3 9-5.500 12.200-1.300 1.700-2 3.200-2 5.200h-15c0-2-.7-3.500-2-5.200C12 26.600 9 23.200 9 17.600 9 9.300 15.500 3 24 3Zm-1.500 9L17 21h5l-1.500 9L28 20h-5l1.500-8z"/><path d="M17 37h14v3.500H17zM19 42.500h10V46H19z"/>',
+  monopole: '<path d="M5 12l10 9 9-15 9 15 10-9-4 24H9z"/><path d="M9 39h30v5H9z"/>',
+  carte: '<path fill-rule="evenodd" d="M12 4h24a3 3 0 0 1 3 3v34a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Zm3 6v28h18V10zm9 5 6 9-6 9-6-9z"/>',
+  main: '<path d="M8 13 24 8l8 27-16 5zM27 8.500l13 3-6 26-1-.3z"/>',
+  route: '<path d="M6 34 36 6l7 7.500L13 42z"/>',
+  colonie: '<path d="M24 5 43 22v21H5V22z"/>',
+  ville: '<path d="M4 44V24l9-9 9 9V13l11-10 11 10v31z"/>',
+  menu: '<path d="M6 10h36v5.500H6zM6 21.500h36V27H6zM6 33h36v5.500H6z"/>',
+  cube: '<path fill-rule="evenodd" d="M24 3 43 13v22L24 45 5 35V13Zm0 5.500L12.500 14.500 24 20.500l11.500-6ZM9.500 18.500v14l12 6.300v-14Zm29 0-12 6.300v14l12-6.300z"/>',
+  plus: '<path d="M20 7h8v13h13v8H28v13h-8V28H7v-8h13z"/>',
+  moins: '<path d="M7 20h34v8H7z"/>',
+  viseur: '<path fill-rule="evenodd" d="M21 2h6v6.300A16 16 0 0 1 39.700 21H46v6h-6.300A16 16 0 0 1 27 39.700V46h-6v-6.300A16 16 0 0 1 8.300 27H2v-6h6.300A16 16 0 0 1 21 8.300Zm3 12a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 5.500a4.500 4.500 0 1 1 0 9 4.500 4.500 0 0 1 0-9z"/>',
+  note: '<path d="M17 8 42 3v30.500a7.500 6.500 0 1 1-5-6.100V14l-15 3v22.500a7.500 6.500 0 1 1-5-6.100z"/>',
+  son: '<path d="M4 17h9L25 6v36L13 31H4zM30 15q6 9 0 18l3.500 2.500q8.500-11.500 0-23zM36 9q10 15 0 30l3.500 2.500q12.500-17.500 0-35z"/>',
+  echange: '<path d="M4 17h27V9l13 11.500L31 32v-8H4zM44 40H20v5L9 37l11-8v5h24z" transform="translate(0 -3)"/>',
+};
+
+export const icone = (nom, classe = '') =>
+  `<svg class="ico ${classe}" viewBox="0 0 48 48" aria-hidden="true">${TRACES[nom]}</svg>`;
+export const traceIcone = (nom) => TRACES[nom];
+
+// Pastille ressource : symbole crème sur la couleur du terrain.
+export const jetonRessource = (r, n = null, classe = '') =>
+  `<span class="puce ${classe}" style="--f:${COULEURS_RESSOURCES[r].fond}" title="${COULEURS_RESSOURCES[r].nom}">${icone(r)}${n === null ? '' : `<b>${n}</b>`}<span class="sr">${COULEURS_RESSOURCES[r].nom}</span></span>`;
+
+// ---------------------------------------------------------------- pièces (centrées en 0,0)
+
+export function pieceColonie(c) {
+  return `<ellipse cx="2" cy="15" rx="19" ry="6" fill="#0004"/>
+    <path d="M-15 14V-3L0-17 15-3V14Z" fill="${c.base}" stroke="#1d1712" stroke-width="3.200" stroke-linejoin="round"/>
+    <path d="M0-17 15-3V14H0Z" fill="${c.fonce}" opacity=".38"/>
+    <path d="M-15-3 0-17 15-3 11 .5 0-10-11 .5Z" fill="${c.clair}"/>
+    <path d="M-4 14V5H4V14Z" fill="#1d1712" opacity=".75"/>`;
+}
+export function pieceVille(c) {
+  return `<ellipse cx="2" cy="19" rx="27" ry="7" fill="#0004"/>
+    <path d="M-24 18V-3l11-10L-2-3V-17L10-29 22-17V18Z" fill="${c.base}" stroke="#1d1712" stroke-width="3.400" stroke-linejoin="round"/>
+    <path d="M10-29 22-17V18H10Z" fill="${c.fonce}" opacity=".38"/>
+    <path d="M-24-3-13-13-2-3-5 .5-13-7-21 .5ZM-2-17 10-29 22-17 18.500-13.500 10-22 1.500-13.500Z" fill="${c.clair}"/>
+    <path d="M6-9h8v8H6zM6 5h8v13H6zM-17 5h8v7h-8z" fill="#1d1712" opacity=".72"/>`;
+}
+// Rôdeur encapuchonné, avec sa lanterne.
+export const pieceVoleur = `<ellipse cx="1" cy="27" rx="21" ry="6.500" fill="#0006"/>
+  <path d="M0-30C10-30 13-20 11-12 19-5 21 12 21 26H-21C-21 12-19-5-11-12-13-20-10-30 0-30Z" fill="#2c2733" stroke="#f3e7cb" stroke-width="2.600" stroke-linejoin="round"/>
+  <path d="M0-24C6-24 8-18 7-12 5-8-5-8-7-12-8-18-6-24 0-24Z" fill="#0e0b12"/>
+  <circle cx="-2.900" cy="-15.500" r="1.700" fill="#ffd45e"/><circle cx="2.900" cy="-15.500" r="1.700" fill="#ffd45e"/>
+  <path d="M-4-6C-8 4-9 16-8 26M5-6C8 4 9 16 8 26" stroke="#4d4559" stroke-width="2.200" fill="none"/>
+  <path d="M12 6v5" stroke="#f3e7cb" stroke-width="2"/><rect x="7.500" y="11" width="9" height="11" rx="2" fill="#ffc83d" stroke="#5b3b00" stroke-width="1.600"/>`;
+
+export function traitRoute(x1, y1, x2, y2, c, demi = 33) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const l = Math.hypot(dx, dy);
+  const [mx, my] = [(x1 + x2) / 2, (y1 + y2) / 2];
+  const [ux, uy] = [(dx / l) * demi, (dy / l) * demi];
+  const seg = `x1="${(mx - ux).toFixed(1)}" y1="${(my - uy).toFixed(1)}" x2="${(mx + ux).toFixed(1)}" y2="${(my + uy).toFixed(1)}"`;
+  return `<line ${seg} stroke="#1d1712" stroke-width="18" stroke-linecap="round"/>
+    <line ${seg} stroke="${c.base}" stroke-width="12" stroke-linecap="round"/>
+    <line ${seg} stroke="${c.clair}" stroke-width="3" stroke-linecap="round" transform="translate(-1.500 -2)" opacity=".9"/>`;
+}

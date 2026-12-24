@@ -1,0 +1,7 @@
+# Restent sur l'ordinateur : fichiers d'origine lourds ou de provenance inconnue, et fichier unique reconstructible
+sons/originaux/
+Visuels/
+Terres d'Estran.html
+.DS_Store
+node_modules/
+.claude/

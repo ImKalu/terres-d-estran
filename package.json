@@ -1,0 +1,12 @@
+{
+  "name": "terres-d-estran",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Jeu de plateau de colonisation d'une île, jouable hors connexion contre des bots.",
+  "type": "module",
+  "scripts": {
+    "test": "node outils/lancer.cjs test",
+    "simuler": "node outils/lancer.cjs simuler",
+    "assembler": "node outils/lancer.cjs assembler"
+  }
+}
