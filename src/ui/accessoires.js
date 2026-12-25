@@ -35,7 +35,7 @@ const chope3d = `<ellipse cx="9" cy="24" rx="40" ry="20" fill="#000" opacity=".3
 
 const LIEUX = {
   plat: { cartes: [-474, -404], boussole: [476, -408], etoile: [-552, -262], monnaie: [540, -262], rouleau: [-540, 258], chope: [532, 262], pioche: [-478, 404], des: [474, 404] },
-  relief: { cartes: [-478, -300], boussole: [482, -306], etoile: [-556, -192], monnaie: [548, -196], rouleau: [-552, 186], chope: [548, 176], pioche: [-486, 322], des: [478, 318] },
+  relief: { cartes: [-478, -368], boussole: [482, -372], etoile: [-556, -238], monnaie: [548, -240], rouleau: [-552, 232], chope: [548, 226], pioche: [-486, 380], des: [478, 376] },
 };
 const en = ([x, y], contenu, suite = '') => `<g transform="translate(${x} ${y}) ${suite}">${contenu}</g>`;
 
@@ -46,8 +46,12 @@ export function accessoiresFixes(vue3d) {
     ? `<g transform="translate(${x} ${y})">${carteTable(c, a, traceIcone(r))}</g>` : carteDessus(c, a, traceIcone(r), x, y))).join('');
   const rose = vue3d ? boussole : `<circle cx="6" cy="9" r="49" fill="#000" opacity=".33"/><g transform="scale(1 1.390)">${boussole.slice(boussole.indexOf('<ellipse rx="46"'))}</g>`;
   return `${en(l.cartes, eventail)}${en(l.boussole, rose)}${en(l.etoile, etoileMer, aplati)}${en(l.monnaie, monnaie(vue3d ? PENTE : 1, vue3d))}
-    ${en(l.rouleau, `<g transform="rotate(${vue3d ? 50 : 60})">${carteRoulee}</g>`, aplati)}${en(l.chope, vue3d ? chope3d : chope2d)}
-    <g data-c="pioche" transform="translate(${l.pioche})"></g><g data-c="desTable" transform="translate(${l.des})"></g>`;
+    ${en(l.rouleau, `<g transform="rotate(${vue3d ? 50 : 60})">${carteRoulee}</g>`, aplati)}${en(l.chope, vue3d ? chope3d : chope2d)}`;
+}
+// Ceux qui changent pendant la partie, à part du décor figé.
+export function accessoiresMobiles(vue3d) {
+  const l = LIEUX[vue3d ? 'relief' : 'plat'];
+  return `<g data-c="pioche" transform="translate(${l.pioche})"></g><g data-c="desTable" transform="translate(${l.des})"></g>`;
 }
 
 export function dessinPioche(n, vue3d) {

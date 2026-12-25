@@ -103,13 +103,12 @@ export function main(v, moi) {
   const taux = L.tauxBanque(v, moi);
   const gains = derniereProduction(v)?.gains[moi] || {};
   return RESSOURCES.map((r) => `<div data-r="${r}" class="carte-r ${p.ressources[r] ? '' : 'zero'}" style="--f:${COULEURS_RESSOURCES[r].fond};--l:${COULEURS_RESSOURCES[r].clair}"
-    title="${nomRessource(r)} : ${p.ressources[r]} (échange banque ${taux[r]}:1)">${icone(r)}<span>${nomRessource(r)}</span><b>${p.ressources[r]}</b>${gains[r] ? `<em>+${gains[r]}</em>` : ''}</div>`).join('');
+    title="${nomRessource(r)} : ${p.ressources[r]} (échange banque ${taux[r]}:1)">${icone(r)}<span class="sr">${nomRessource(r)}</span><b>${p.ressources[r]}</b>${gains[r] ? `<em>+${gains[r]}</em>` : ''}</div>`).join('');
 }
 
 export function cartesDev(v, moi, ouverte) {
   const p = v.joueurs[moi];
   const types = Object.keys(CARTES).filter((t) => p.dev.some((c) => c.type === t));
-  if (types.length === 0) return '<p class="vide-dev">Tes cartes développement apparaîtront ici.</p>';
   return types.map((t) => {
     const n = p.dev.filter((c) => c.type === t).length;
     const jouable = L.refusDev(v, moi, t) === null;
@@ -135,23 +134,27 @@ export function empechement(v, moi, objet) {
   return null;
 }
 
-export function actions(v, moi, mode, occupe) {
+// Seules les constructions possibles tout de suite sont proposées ; le menu « Construire » les montre
+// toutes, avec leur coût et ce qui manque.
+export function actions(v, moi, mode, occupe, menuOuvert) {
   const p = v.joueurs[moi];
-  const boutons = Object.entries(OBJETS).map(([o, { nom }]) => {
-    const refus = empechement(v, moi, o);
-    const cout = RESSOURCES.flatMap((r) => Array.from({ length: COUTS[o][r] || 0 }, (_, i) =>
-      jetonRessource(r, null, p.ressources[r] > i ? '' : 'manque'))).join('');
-    return `<button class="batir ${mode === o ? 'choisi' : ''}" data-act="batir" data-val="${o}" data-k="b-${o}" aria-disabled="${refus !== null}" title="${echapper(refus || `Construire : ${nom}`)}">
-      ${icone(o === 'developpement' ? 'carte' : o)}<span>${nom}</span><span class="cout">${cout}</span><kbd>${{ route: 'R', colonie: 'C', ville: 'V', developpement: 'D' }[o]}</kbd></button>`;
-  }).join('');
   const touche = (t) => `<kbd>${t}</kbd>`;
+  const objets = Object.entries(OBJETS).map(([o, { nom }]) => ({ o, nom, refus: empechement(v, moi, o) }));
+  const dessin = (o) => icone(o === 'developpement' ? 'carte' : o);
+  const cout = (o) => RESSOURCES.flatMap((r) => Array.from({ length: COUTS[o][r] || 0 }, (_, i) =>
+    jetonRessource(r, null, p.ressources[r] > i ? '' : 'manque'))).join('');
+  const menu = objets.map(({ o, nom, refus }) => `<button class="ligne-batir" data-act="batir" data-val="${o}" data-k="m-${o}" aria-disabled="${refus !== null}" title="${echapper(refus || `Construire : ${nom}`)}">
+    ${dessin(o)}<span>${nom}</span><span class="cout">${cout(o)}</span>${touche({ route: 'R', colonie: 'C', ville: 'V', developpement: 'D' }[o])}</button>`).join('');
+  const possibles = objets.filter((x) => x.refus === null).map(({ o, nom }) =>
+    `<button class="batir ${mode === o ? 'choisi' : ''}" data-act="batir" data-val="${o}" data-k="b-${o}" aria-disabled="false" title="Construire : ${nom}">${dessin(o)}<span>${nom}</span></button>`).join('');
   const monTour = v.actif === moi && v.phase !== 'fin';
   const peutEchanger = monTour && v.phase === 'principal' && taille(p.ressources) > 0;
   const principal = monTour && v.phase === 'lancer'
-    ? `<button class="principal" data-act="lancer" data-k="main" ${occupe ? 'disabled' : ''}>Lancer <br>les dés${touche('Espace')}</button>`
-    : `<button class="principal" data-act="finTour" data-k="main" ${monTour && v.phase === 'principal' ? '' : 'disabled'}>Terminer <br>le tour${touche('T')}</button>`;
-  return `${boutons}<button class="batir echanger" data-act="echanger" data-k="ech" aria-disabled="${!peutEchanger}" title="Échanger avec la banque ou les joueurs">
-    ${icone('echange')}<span>Échanger</span><small>banque ou joueurs</small>${touche('E')}</button>${principal}`;
+    ? `<button class="principal" data-act="lancer" data-k="main" ${occupe ? 'disabled' : ''}>Lancer les dés${touche('Espace')}</button>`
+    : `<button class="principal" data-act="finTour" data-k="main" ${monTour && v.phase === 'principal' ? '' : 'disabled'}>Terminer le tour${touche('T')}</button>`;
+  return `${menuOuvert ? `<div class="menu-batir" role="group" aria-label="Toutes les constructions">${menu}</div>` : ''}${possibles}
+    <button class="batir deplier" data-act="plier" data-val="batir" data-k="pli-batir" aria-expanded="${Boolean(menuOuvert)}" title="Toutes les constructions et leur coût">${icone('ville')}<span>Construire</span></button>
+    <button class="batir echanger" data-act="echanger" data-k="ech" aria-disabled="${!peutEchanger}" title="Échanger avec la banque ou les joueurs (touche E)">${icone('echange')}<span>Échanger</span></button>${principal}`;
 }
 
 export const offrePossible = (v, moi) => contient(v.joueurs[moi].ressources, v.offre.recoit);
@@ -168,7 +171,7 @@ export function consigne(v, meta, ui) {
   const nom = echapper(v.joueurs[v.actif].nom);
   if (v.phase === 'fin') return 'Partie terminée';
   if (ui.occupe && v.phase === 'lancer') return v.actif === moi ? 'Tes dés roulent…' : `<b>${nom}</b> lance les dés`;
-  if (ui.fantome) return ui.compact ? 'Pose ici ? <b>Valide</b> ou annule' : 'Clique encore, ou <b class="coche">✓</b>, pour <b>valider</b>';
+  if (ui.fantome) return ui.compact ? 'Touche encore pour <b>poser</b>' : 'Clique encore au même endroit pour <b>poser</b>';
   if (v.phase === 'defausse' && v.defausses[moi]) return `Un 7 ! Défausse <b>${v.defausses[moi]} cartes</b>`;
   if (v.phase === 'defausse') return 'Un 7 ! Les joueurs trop chargés défaussent…';
   if (v.phase === 'echange' && v.offre.de !== moi && v.offre.cibles.includes(moi) && v.offre.reponses[moi] === undefined) return `<b>${nom}</b> propose un échange${ui.compact ? '' : ' à toute la table'}`;
@@ -193,7 +196,7 @@ const pas = (act, r, n, max, qui) => `<span class="pas"><button data-act="${act}
   <b>${n}</b><button data-act="${act}" data-val="${r}:1" data-k="${act}${r}+" ${n >= max ? 'disabled' : ''} aria-label="Plus de ${nomRessource(r)} ${qui}">+</button></span>`;
 
 const cellule = (act, r, n, max, qui, note = '') => `<div class="cellule ${n ? 'prise' : ''}" style="--f:${COULEURS_RESSOURCES[r].fond}">
-  <span class="img">${icone(r)}${nomRessource(r)}</span>${pas(act, r, n, max, qui)}${note ? `<small>${note}</small>` : ''}</div>`;
+  <span class="img" title="${nomRessource(r)}">${icone(r)}<span>${nomRessource(r)}</span></span>${pas(act, r, n, max, qui)}${note ? `<small>${note}</small>` : ''}</div>`;
 
 const grosLot = (l) => RESSOURCES.filter((r) => l[r] > 0).map((r) =>
   `<span class="gros" style="--f:${COULEURS_RESSOURCES[r].fond};--l:${COULEURS_RESSOURCES[r].clair}">${icone(r)}<b>${l[r]}</b><span>${nomRessource(r)}</span></span>`).join('');
@@ -226,7 +229,7 @@ export function suiviOffre(v) {
   return suivi;
 }
 
-function feuilleOffre(v, moi, { attenteOffre, facteur }) {
+function feuilleOffre(v, moi, { attenteOffre, facteur, rester }) {
   const o = suiviOffre(v);
   const mienne = o.j === moi;
   const [jeDonne, jeRecois] = mienne ? [o.donne, o.recoit] : [o.recoit, o.donne];
@@ -243,7 +246,9 @@ function feuilleOffre(v, moi, { attenteOffre, facteur }) {
     const texte = conclu
       ? (o.fin.j === moi || o.fin.avec === moi ? `Échange conclu avec ${nom(o.fin.j === moi ? o.fin.avec : o.fin.j)} !` : `${nom(o.fin.j)} échange avec ${nom(o.fin.avec)}.`)
       : o.fin.t === 'offreRefusee' ? 'Personne n’accepte cette offre.' : mienne ? 'Tu retires ton offre.' : `${nom(o.j)} retire son offre.`;
-    bas = `<p class="issue ${conclu ? 'oui' : 'non'}">${texte}</p>`;
+    bas = rester // mon offre refusée par tous : je peux en composer une autre sans rouvrir la fenêtre
+      ? `<div class="duo"><p class="issue non">${texte}</p><button class="plein" data-act="reinitialiser" data-k="re">Réinitialiser</button></div>`
+      : `<p class="issue ${conclu ? 'oui' : 'non'}">${texte}</p>`;
   } else if (mienne) {
     bas = '<div class="duo"><button class="refuser" data-act="annulerOffre" data-k="ann">Retirer mon offre</button></div>';
   } else if (!o.cibles.includes(moi)) {
@@ -258,7 +263,7 @@ function feuilleOffre(v, moi, { attenteOffre, facteur }) {
     bas = `<div class="duo"><button class="refuser" data-act="repondre" data-val="0" data-k="non">Refuser</button>
       <button class="accepter" data-act="repondre" data-val="1" data-k="oui">Accepter</button></div>`;
   }
-  return `<h3>${mienne ? 'Ton offre à toute la table' : `<span>${nom(o.j)} propose un échange à tous</span>`}</h3>
+  return `<h3>${mienne ? 'Ton offre à toute la table' : `<span>${nom(o.j)} propose un échange à tous</span>`}${rester ? fermer : ''}</h3>
     <div class="troc"><div><small>Tu donnes</small>${grosLot(jeDonne)}</div>${icone('echange')}<div><small>Tu reçois</small>${grosLot(jeRecois)}</div></div>
     <ul class="avis">${avis}</ul>${bas}`;
 }
@@ -279,11 +284,12 @@ export function feuille(v, meta, ui, scene) {
   const attendu = L.joueursAttendus(v).includes(moi);
 
   if (v.phase === 'echange' || scene.resultat) return feuilleOffre(v, moi, scene);
+  if (ui.panneau === 'refusee') return feuilleOffre(v, moi, { ...scene, rester: true });
   if (v.phase === 'defausse' && attendu) {
     const n = v.defausses[moi];
     const choisi = taille(ui.lot);
     return `<h3>Défausse ${n} cartes</h3><p>Tu as plus de 7 cartes : la moitié retourne à la banque.</p>
-      <div class="rangee">${RESSOURCES.map((r) => cellule('ajuster', r, ui.lot[r] || 0, choisi >= n ? ui.lot[r] || 0 : p.ressources[r], 'à défausser', `tu en as ${p.ressources[r]}`)).join('')}</div>
+      <div class="rangee">${RESSOURCES.map((r) => cellule('ajuster', r, ui.lot[r] || 0, choisi >= n ? ui.lot[r] || 0 : p.ressources[r], 'à défausser')).join('')}</div>
       <div class="duo"><button class="plein" data-act="defausser" data-k="ok" ${choisi === n ? '' : 'disabled'}>Défausser ${choisi} / ${n}</button></div>`;
   }
   if (v.phase === 'vol' && attendu) {
@@ -299,7 +305,7 @@ export function feuille(v, meta, ui, scene) {
     const pret = taille(donne) > 0 && taille(recoit) > 0;
     const banqueOk = lotsPourBanque(v, moi, donne, recoit) !== null;
     return `<h3>Échanger ${fermer}</h3>
-      <div class="etage"><b>Tu donnes</b><div class="rangee">${RESSOURCES.map((r) => cellule('donner', r, donne[r] || 0, recoit[r] ? 0 : p.ressources[r], 'à donner', `sur ${p.ressources[r]} · banque <em class="${taux[r] < 4 ? 'port' : ''}">${taux[r]}:1</em>`)).join('')}</div></div>
+      <div class="etage"><b>Tu donnes</b><div class="rangee">${RESSOURCES.map((r) => cellule('donner', r, donne[r] || 0, recoit[r] ? 0 : p.ressources[r], 'à donner', `banque <em class="${taux[r] < 4 ? 'port' : ''}">${taux[r]}:1</em>`)).join('')}</div></div>
       <div class="etage"><b>Tu reçois</b><div class="rangee">${RESSOURCES.map((r) => cellule('recevoir', r, recoit[r] || 0, donne[r] ? 0 : 19, 'à recevoir')).join('')}</div></div>
       <div class="duo"><button class="plein second" data-act="versBanque" data-k="bq" ${banqueOk ? '' : 'disabled'}>Échanger avec la banque</button>
       <button class="plein" data-act="versJoueurs" data-k="jr" ${pret ? '' : 'disabled'}>Proposer à toute la table</button></div>`;

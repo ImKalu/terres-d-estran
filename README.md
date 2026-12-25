@@ -9,7 +9,8 @@ Jeu de plateau pour 1 joueur contre 2 ou 3 bots, hors connexion.
 ## Jouer
 ### Sur téléphone
 Ouvre l'adresse ci-dessus, puis installe le jeu : sur iPhone, dans Safari, **Partager** puis **Sur l'écran
-d'accueil** ; sur Android, **Installer le jeu**. Il s'ouvre ensuite en plein écran et marche hors connexion une
+d'accueil** (selon la version, Partager est dans le menu à gauche de l'adresse, et la suite sous **En voir plus**) ;
+sur Android, **Installer le jeu**. Il s'ouvre ensuite en plein écran et marche hors connexion une
 fois chargé. La musique (11,5 Mo) est téléchargée au premier lancement, sauf si elle est coupée.
 
 ### Sur ordinateur
@@ -19,9 +20,13 @@ sauvegarde ne passe pas d'un appareil à l'autre. Évite d'ouvrir le jeu dans de
 
 ### En jeu
 - **Construire :** pendant ton tour, les emplacements que tu peux payer s'affichent sur le plateau. Un premier
-  clic fait flotter la pièce, un second (ou ✓) la pose. ✗ ou Échap annule. Même principe pour le voleur.
+  clic fait flotter la pièce, un second au même endroit la pose. Cliquer ailleurs, ou Échap, annule. Même principe
+  pour le voleur. En bas, seules les constructions possibles tout de suite apparaissent ; la flèche **Construire** les
+  montre toutes, avec leur coût.
 - **Échanger :** chaque offre s'adresse à toute la table et monte du bas de l'écran. Celui qui propose choisit
-  ensuite avec qui conclure.
+  ensuite avec qui conclure. Si tout le monde refuse la tienne, **Réinitialiser** permet d'en composer une autre.
+- **Ports :** le symbole indique la ressource échangée à 2 contre 1 ; un bateau, toutes à 3 contre 1. Les taux qui
+  s'appliquent à toi sont rappelés dans la fenêtre d'échange.
 - **Voleur :** quand tu dois le déplacer, il flotte et suit la souris de tuile en tuile.
 - **Sur téléphone :** pince pour zoomer, glisse pour te déplacer, touche un joueur pour voir ses pièces ; vitesse, son,
   journal et statistiques sont dans le menu ☰. Appuyer juste à côté d'un emplacement choisit le plus proche.

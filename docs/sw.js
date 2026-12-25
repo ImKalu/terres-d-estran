@@ -1,5 +1,5 @@
 // Fait fonctionner le jeu hors connexion. VERSION change à chaque assemblage.
-const VERSION = 'a57a97cb5044';
+const VERSION = '55c4618840c6';
 const CACHE = `estran-${VERSION}`;
 const ESSENTIEL = ['./', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png', 'icone-512.png'];
 
@@ -21,8 +21,9 @@ async function page() {
   const gardee = await caches.match('./');
   const enLigne = fetch('./', { cache: 'no-cache' }).then((r) => garder('./', r));
   if (!gardee) return enLigne;
+  const valable = enLigne.then((r) => (r.ok ? r : gardee)).catch(() => gardee); // site en panne ou absent : la copie suffit
   const attente = new Promise((r) => { setTimeout(() => r(gardee), 2500); });
-  return Promise.race([enLigne.catch(() => gardee), attente]);
+  return Promise.race([valable, attente]);
 }
 
 self.addEventListener('fetch', (ev) => {

@@ -21,8 +21,9 @@ async function page() {
   const gardee = await caches.match('./');
   const enLigne = fetch('./', { cache: 'no-cache' }).then((r) => garder('./', r));
   if (!gardee) return enLigne;
+  const valable = enLigne.then((r) => (r.ok ? r : gardee)).catch(() => gardee); // site en panne ou absent : la copie suffit
   const attente = new Promise((r) => { setTimeout(() => r(gardee), 2500); });
-  return Promise.race([enLigne.catch(() => gardee), attente]);
+  return Promise.race([valable, attente]);
 }
 
 self.addEventListener('fetch', (ev) => {

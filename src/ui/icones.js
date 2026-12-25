@@ -86,14 +86,14 @@ export const pieceVoleur = `<ellipse cx="1" cy="27" rx="21" ry="6.500" fill="#00
   <path d="M-4-6C-8 4-9 16-8 26M5-6C8 4 9 16 8 26" stroke="#4d4559" stroke-width="2.200" fill="none"/>
   <path d="M12 6v5" stroke="#f3e7cb" stroke-width="2"/><rect x="7.500" y="11" width="9" height="11" rx="2" fill="#ffc83d" stroke="#5b3b00" stroke-width="1.600"/>`;
 
-export function traitRoute(x1, y1, x2, y2, c, demi = 33) {
+export function traitRoute(x1, y1, x2, y2, c, demi = 31) {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const l = Math.hypot(dx, dy);
   const [mx, my] = [(x1 + x2) / 2, (y1 + y2) / 2];
   const [ux, uy] = [(dx / l) * demi, (dy / l) * demi];
   const seg = `x1="${(mx - ux).toFixed(1)}" y1="${(my - uy).toFixed(1)}" x2="${(mx + ux).toFixed(1)}" y2="${(my + uy).toFixed(1)}"`;
-  return `<line ${seg} stroke="#1d1712" stroke-width="18" stroke-linecap="round"/>
-    <line ${seg} stroke="${c.base}" stroke-width="12" stroke-linecap="round"/>
-    <line ${seg} stroke="${c.clair}" stroke-width="3" stroke-linecap="round" transform="translate(-1.500 -2)" opacity=".9"/>`;
+  return `<line ${seg} stroke="#1d1712" stroke-width="15" stroke-linecap="round"/>
+    <line ${seg} stroke="${c.base}" stroke-width="10" stroke-linecap="round"/>
+    <line ${seg} stroke="${c.clair}" stroke-width="2.600" stroke-linecap="round" transform="translate(-1.500 -2)" opacity=".9"/>`;
 }

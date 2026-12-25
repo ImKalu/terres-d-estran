@@ -29,7 +29,7 @@ const reglages = {
   vue3d: false, focus: true, musique: true, effets: true,
   ...chargerReglages(),
 };
-reglages.plis = { stats: true, journal: false, reserves: {}, ...reglages.plis };
+reglages.plis = { stats: true, journal: false, reserves: {}, ...reglages.plis, batir: true }; // plié = true
 
 let partie = null; // { etat, meta }
 let etatVu = null;
@@ -101,14 +101,14 @@ function rendre() {
   maj($('penurie'), penurie);
   maj($('main'), P.main(v, HUMAIN));
   maj($('cartes'), P.cartesDev(v, HUMAIN, ui.dev));
-  maj($('actions'), P.actions(v, HUMAIN, ui.mode, occupe));
+  maj($('actions'), P.actions(v, HUMAIN, ui.mode, occupe, !plis.batir));
   maj($('consigne'), P.consigne(v, meta, { ...ui, occupe, compact: PETIT.matches }));
   $('consigne').classList.toggle('a-toi', !occupe && L.joueursAttendus(v).includes(HUMAIN));
   $('jeu').classList.toggle('occupe', occupe);
-  $('jeu').classList.toggle('pose', Boolean(ui.fantome));
 
   const feuille = P.feuille(v, meta, ui, { resultat: resultatOffre, attenteOffre: performance.now() - offreDepuis, facteur: facteur() });
   $('feuille').classList.toggle('ouverte', Boolean(feuille));
+  $('jeu').classList.toggle('avec-feuille', Boolean(feuille));
   if (feuille) maj($('feuille'), feuille); // en se refermant, elle garde son contenu le temps de descendre
 
   for (const nom of ['stats', 'journal']) {
@@ -276,7 +276,7 @@ async function changer(etat) {
     rendre();
     if (evenements.some((ev) => ['des', 'depart', 'vol'].includes(ev.t))) await jouerScenes(evenements, etat, vivant);
     if (!vivant()) return;
-    if (['echange', 'offreRefusee', 'offreAnnulee'].some(voir)) {
+    if (['echange', 'offreRefusee', 'offreAnnulee'].some(voir) && !(voir('offreRefusee') && P.suiviOffre(v).j === HUMAIN)) {
       etatVu = etat;
       resultatOffre = true;
       rendre();
@@ -290,6 +290,8 @@ async function changer(etat) {
   }
   etatVu = etat;
   occupe = false;
+  // Mon offre n'a tenté personne : la fenêtre reste ouverte pour en proposer une autre.
+  if (voir('offreRefusee') && P.suiviOffre(v).j === HUMAIN) ui = { ...uiVide(), panneau: 'refusee' };
   rendre();
   if (facteur() > 0 || evenements.some((ev) => ev.j === HUMAIN)) sonner(evenements);
   const nouveauTour = estMonTour(etat) && (voir('tour') || (etat.phase === 'placementColonie' && !estMonTour(avant)));
@@ -341,7 +343,9 @@ function agir(type, details = {}) {
   const r = appliquer(partie.etat, { type, joueur: HUMAIN, ...details }, alea);
   if (!r.ok) { annoncer(echapper(r.erreur), 'erreur'); return false; }
   ui = uiVide();
-  quitterApproche(650);
+  // La route se pose dans la foulée de la colonie : la vue reste en place entre les deux.
+  const aSuivre = r.etat.phase === 'placementRoute' && r.etat.actif === HUMAIN;
+  if (!aSuivre) quitterApproche(650);
   changer(r.etat);
   return true;
 }
@@ -385,14 +389,14 @@ function quitterApproche(delai) {
 // Premier clic : la pièce flotte au-dessus de l'emplacement. Second clic : elle est posée.
 function surPlateau(type, id, objet) {
   if (occupe) return;
-  if (type === 'annuler') { annulerFantome(); jouer('clic'); return; }
+  if (type === 'annuler') { if (ui.fantome) { annulerFantome(); jouer('clic'); } return; }
   if (type !== 'valider') {
     ui.fantome = { type, id, objet };
     jouer('clic');
     taireAppel();
     ui.fantomeDepuis = performance.now();
     rendre();
-    if (reglages.focus && !mouvementReduit()) { approche = true; plateau.approcher(ui.fantome, 420); }
+    if (reglages.focus && !mouvementReduit()) { approche = true; plateau.approcher(420); }
     return;
   }
   // Un double-clic involontaire ne doit pas valider la pose.
@@ -426,6 +430,7 @@ const COMMANDES = {
     if (occupe) return;
     const refus = P.empechement(vue(partie.etat, HUMAIN), HUMAIN, o);
     if (refus) { annoncer(refus, 'erreur'); return; }
+    reglages.plis.batir = true;
     if (o === 'developpement') { agir('acheterDev'); return; }
     ui = { ...uiVide(), mode: ui.mode === o ? null : o };
     rendre();
@@ -447,6 +452,7 @@ const COMMANDES = {
   repondre: (x) => agir('repondreEchange', { accepte: x === '1' }),
   conclure: (k) => agir('conclureEchange', { avec: Number(k) }),
   annulerOffre: () => agir('annulerEchange'),
+  reinitialiser() { ui = { ...uiVide(), panneau: 'echange' }; rendre(); },
   versJoueurs: () => agir('proposerEchange', { donne: ui.donne, recoit: ui.recoit }),
   versBanque() {
     const suite = P.lotsPourBanque(vue(partie.etat, HUMAIN), HUMAIN, ui.donne, ui.recoit) || [];
@@ -478,8 +484,6 @@ const COMMANDES = {
   zoomMoins: () => plateau.camera.zoomer(0.8),
   tiroir() { $('jeu').classList.toggle('tiroir'); },
   voirJoueur(j) { if (!occupe) { ui = { ...uiVide(), joueur: ui.joueur === Number(j) ? null : Number(j) }; rendre(); } },
-  validerPose: () => surPlateau('valider'),
-  annulerPose: () => annulerFantome(),
   installer: () => installerJeu(),
   passerEntree() { sequence += 1; },
   menu: () => montrerAccueil(),
@@ -508,7 +512,7 @@ function couperSon() { // coupe tout, ou remet tout
 const RACCOURCIS = {
   ' ': () => { if (ui.fantome) surPlateau('valider'); else cliquer('#actions [data-act="lancer"]'); },
   enter: () => { if (ui.fantome) surPlateau('valider'); },
-  escape() { if (ui.fantome) annulerFantome(); else if (ui.mode || ui.panneau || ui.dev || ui.joueur !== null) COMMANDES.fermer(); else $('jeu').classList.remove('tiroir'); },
+  escape() { if (ui.fantome) annulerFantome(); else if (ui.mode || ui.panneau || ui.dev || ui.joueur !== null) COMMANDES.fermer(); else if (!reglages.plis.batir) COMMANDES.plier('batir'); else $('jeu').classList.remove('tiroir'); },
   t: () => cliquer('#actions [data-act="finTour"]'),
   r: () => COMMANDES.batir('route'), c: () => COMMANDES.batir('colonie'), v: () => COMMANDES.batir('ville'), d: () => COMMANDES.batir('developpement'),
   e: () => COMMANDES.echanger(),

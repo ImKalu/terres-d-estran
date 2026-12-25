@@ -22,7 +22,7 @@ const segments = (nom, choix, choisi) => `<div class="segments">${choix.map(([va
 // Quelques tuiles posées sur la table, pour habiller l'écran de départ.
 const ETALAGE = [['bois', 5, 0, 0, -8], ['cereales', 8, 178, 22, 5], ['minerais', 10, 96, 168, 11], ['betail', 9, 276, 176, -6], ['terre', 6, 352, 14, 9]];
 const etalage = () => `<svg class="etalage" viewBox="-110 -115 580 410" aria-hidden="true">${ETALAGE.map(([t, n, x, y, a], i) =>
-  `<g transform="translate(${x} ${y}) rotate(${a})"><g transform="translate(5 9)" opacity=".4"><polygon points="0,-98 85,-49 85,49 0,98 -85,49 -85,-49" fill="#120702"/></g>${dessinTuile(t, 900 + i)}<g transform="translate(0 26)">${dessinJeton(n)}</g></g>`).join('')}</svg>`;
+  `<g transform="translate(${x} ${y}) rotate(${a})"><g transform="translate(5 9)" opacity=".4"><polygon points="0,-98 85,-49 85,49 0,98 -85,49 -85,-49" fill="#120702"/></g>${dessinTuile(t, 900 + i, true)}${dessinJeton(n)}</g>`).join('')}</svg>`;
 
 // Interrupteurs du son : ils agissent aussitôt, sans attendre le début de la partie.
 export const bascules = (r) => [['musique', 'note', 'Musique'], ['effets', 'son', 'Effets']].map(([cle, ico, nom]) =>
@@ -62,12 +62,12 @@ export const aide = () => `<form method="dialog" class="fiche large"><h2>Aide-m�
   <h3>Si le total est 7</h3><p>Plus de 7 cartes en main : on en défausse la moitié. Puis le voleur change de tuile, la bloque, et prend une carte à un voisin.</p>
   <h3>Bonus</h3><p><b>Route la plus longue</b> : au moins 5 routes d’affilée, 2 points. <b>Armée la plus puissante</b> : au moins 3 chevaliers, 2 points. On ne les reprend qu’en faisant strictement mieux.</p>
   <h3>Cartes développement</h3><ul>${Object.values(CARTES).map((c) => `<li><b>${c.nom}</b> : ${c.texte}</li>`).join('')}</ul>
-  <h3>Raccourcis clavier</h3><div class="touches">${[['Espace', 'lancer les dés'], ['Entrée', 'valider la pièce'], ['Échap', 'annuler'], ['T', 'terminer le tour'],
+  <h3>Raccourcis clavier</h3><div class="touches">${[['Espace', 'lancer les dés'], ['Entrée', 'poser la pièce'], ['Échap', 'annuler'], ['T', 'terminer le tour'],
   ['R', 'route'], ['C', 'colonie'], ['V', 'ville'], ['D', 'carte développement'], ['E', 'échanger'], ['O / N', 'accepter / refuser une offre'],
   ['3', 'vue 3D'], ['+ / −', 'zoom (ou la molette)'], ['0', 'recentrer'], ['F', 'suivre les constructions'], ['M', 'couper le son'], ['H', 'cette aide']]
     .map(([t, x]) => `<span><kbd>${t}</kbd>${x}</span>`).join('')}</div>
   <h3>Échanges avec la banque</h3><p>4 cartes identiques contre 1, 3 avec un port 3:1, 2 pour la ressource d’un port 2:1.</p>
-  <h3>Construire</h3><p>Pendant ton tour, les emplacements possibles apparaissent sur le plateau. Un premier clic fait flotter la pièce, un second la pose. Échap annule.</p>
+  <h3>Construire</h3><p>Pendant ton tour, les emplacements possibles apparaissent sur le plateau. Un premier clic fait flotter la pièce, un second au même endroit la pose. Clique ailleurs, ou Échap, pour annuler. Le menu « Construire » rappelle les coûts.</p>
   <div class="duo"><button class="plein">Fermer</button></div></form>`;
 
 export function fin(e, moi) {
