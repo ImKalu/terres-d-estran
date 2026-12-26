@@ -29,7 +29,8 @@ const reglages = {
   vue3d: false, focus: true, musique: true, effets: true,
   ...chargerReglages(),
 };
-reglages.plis = { stats: true, journal: false, reserves: {}, ...reglages.plis, batir: true }; // plié = true
+// stats et journal : plié = true. infos (téléphone) et pieces (ordinateur) : ouvert = true.
+reglages.plis = { stats: true, journal: false, infos: false, pieces: {}, ...reglages.plis };
 
 let partie = null; // { etat, meta }
 let etatVu = null;
@@ -93,6 +94,8 @@ function rendre() {
   const { plis } = reglages;
   document.documentElement.style.setProperty('--moi', COULEURS_JOUEURS[v.joueurs[HUMAIN].couleur].base);
   plateau.maj(v, ciblesPour(v), ui.fantome);
+  $('joueurs').dataset.n = v.joueurs.length;
+  $('joueurs').classList.toggle('deplie', PETIT.matches ? plis.infos : v.joueurs.some((p) => plis.pieces[p.id]));
   maj($('joueurs'), P.joueurs(v, meta, { desVus, plis, compact: PETIT.matches }));
   maj($('outils'), P.outils(reglages));
   maj($('tour'), P.tour(v));
@@ -101,7 +104,7 @@ function rendre() {
   maj($('penurie'), penurie);
   maj($('main'), P.main(v, HUMAIN));
   maj($('cartes'), P.cartesDev(v, HUMAIN, ui.dev));
-  maj($('actions'), P.actions(v, HUMAIN, ui.mode, occupe, !plis.batir));
+  maj($('actions'), P.actions(v, HUMAIN, ui.mode, occupe));
   maj($('consigne'), P.consigne(v, meta, { ...ui, occupe, compact: PETIT.matches }));
   $('consigne').classList.toggle('a-toi', !occupe && L.joueursAttendus(v).includes(HUMAIN));
   $('jeu').classList.toggle('occupe', occupe);
@@ -116,7 +119,6 @@ function rendre() {
     $(`volet-${nom}`).classList.toggle('plie', plis[nom]);
     $(`volet-${nom}`).querySelector('.tete').setAttribute('aria-expanded', String(!plis[nom]));
   }
-  $('plier-tout').setAttribute('aria-expanded', String(v.joueurs.some((p) => p.id !== HUMAIN && !plis.reserves[p.id])));
   if (!plis.stats) maj($('stats'), P.stats(v, HUMAIN));
   if (!plis.journal) maj($('journal'), P.journal(v, HUMAIN));
 }
@@ -149,7 +151,7 @@ const taireAppel = () => { clearTimeout(finAppel); $('appel').classList.remove('
 const estMonTour = (e) => e.phase !== 'fin' && e.actif === HUMAIN;
 function annoncerMonTour(e) {
   if (e.phase === 'placementColonie') appeler('C’est à votre tour', e.placement.index < e.joueurs.length ? 'Première colonie à placer' : 'Deuxième colonie à placer');
-  else appeler('C’est à votre tour', PETIT.matches ? 'Touche « Lancer les dés »' : '<kbd>Espace</kbd> pour lancer les dés');
+  else appeler('C’est à votre tour', PETIT.matches ? 'Lance les dés' : '<kbd>Espace</kbd> pour lancer les dés');
 }
 
 // ---------------------------------------------------------------- mise en scène
@@ -430,7 +432,6 @@ const COMMANDES = {
     if (occupe) return;
     const refus = P.empechement(vue(partie.etat, HUMAIN), HUMAIN, o);
     if (refus) { annoncer(refus, 'erreur'); return; }
-    reglages.plis.batir = true;
     if (o === 'developpement') { agir('acheterDev'); return; }
     ui = { ...uiVide(), mode: ui.mode === o ? null : o };
     rendre();
@@ -445,8 +446,9 @@ const COMMANDES = {
   fermer() { ui = uiVide(); rendre(); },
   ouvrirDev(t) { ui = { ...uiVide(), dev: ui.dev === t ? null : t }; rendre(); },
   ajuster: (val) => ajuster('lot', val),
-  donner: (val) => ajuster('donne', val),
-  recevoir: (val) => ajuster('recoit', val),
+  // Une flèche annule d'abord l'autre : on ne donne et ne reçoit jamais la même ressource.
+  donner(r) { if (ui.recoit[r]) ajuster('recoit', `${r}:-1`); else ajuster('donne', `${r}:1`); },
+  recevoir(r) { if (ui.donne[r]) ajuster('donne', `${r}:-1`); else ajuster('recoit', `${r}:1`); },
   defausser: () => agir('defausser', { cartes: ui.lot }),
   voler: (k) => agir('voler', { cible: Number(k) }),
   repondre: (x) => agir('repondreEchange', { accepte: x === '1' }),
@@ -463,13 +465,9 @@ const COMMANDES = {
   monopole: (r) => agir('jouerMonopole', { ressource: r }),
   innovation: () => agir('jouerInnovation', { ressources: Object.entries(ui.lot).flatMap(([r, n]) => Array(n).fill(r)) }),
   plier(nom) { reglages.plis[nom] = !reglages.plis[nom]; memoriser(); },
-  plierReserve(j) { reglages.plis.reserves[j] = !reglages.plis.reserves[j]; memoriser(); },
-  plierReserves() {
-    const autres = etatVu.joueurs.map((p) => p.id).filter((j) => j !== HUMAIN);
-    const replier = autres.some((j) => !reglages.plis.reserves[j]);
-    for (const j of autres) reglages.plis.reserves[j] = replier;
-    memoriser();
-  },
+  pieces(j) { reglages.plis.pieces[j] = !reglages.plis.pieces[j]; memoriser(); },
+  infosJoueurs() { reglages.plis.infos = !reglages.plis.infos; memoriser(); },
+  couts: () => ouvrir(D.couts()),
   musique: () => basculer('musique'),
   effets: () => basculer('effets'),
   focus() { basculer('focus'); annoncer(reglages.focus ? 'La vue suivra les constructions des autres joueurs.' : 'La vue ne bouge plus toute seule.'); },
@@ -512,7 +510,7 @@ function couperSon() { // coupe tout, ou remet tout
 const RACCOURCIS = {
   ' ': () => { if (ui.fantome) surPlateau('valider'); else cliquer('#actions [data-act="lancer"]'); },
   enter: () => { if (ui.fantome) surPlateau('valider'); },
-  escape() { if (ui.fantome) annulerFantome(); else if (ui.mode || ui.panneau || ui.dev || ui.joueur !== null) COMMANDES.fermer(); else if (!reglages.plis.batir) COMMANDES.plier('batir'); else $('jeu').classList.remove('tiroir'); },
+  escape() { if (ui.fantome) annulerFantome(); else if (ui.mode || ui.panneau || ui.dev || ui.joueur !== null) COMMANDES.fermer(); else $('jeu').classList.remove('tiroir'); },
   t: () => cliquer('#actions [data-act="finTour"]'),
   r: () => COMMANDES.batir('route'), c: () => COMMANDES.batir('colonie'), v: () => COMMANDES.batir('ville'), d: () => COMMANDES.batir('developpement'),
   e: () => COMMANDES.echanger(),

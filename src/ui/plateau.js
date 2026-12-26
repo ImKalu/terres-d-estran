@@ -4,7 +4,7 @@ import { topologieDe } from '../plateau/generation.js';
 import { COULEURS_RESSOURCES, COULEURS_JOUEURS, pieceColonie, pieceVille, pieceVoleur, traitRoute, traceIcone } from './icones.js';
 import { pointsHex, dessinTuile, dessinJeton, objetsTuile, couleurSol, SABLE } from './tuiles.js';
 import { PENTE, colonie3d, ville3d, voleur3d, route3d, disque, gradins } from './relief.js';
-import { accessoiresFixes, accessoiresMobiles, dessinPioche, dessinDes } from './accessoires.js';
+import { accessoiresFixes, accessoiresMobiles, dessinPioche, dessinDes, lieux, pose } from './accessoires.js';
 import { photographier } from './image.js';
 import { creerCamera } from './camera.js';
 import { dimensionTable } from './table.js';
@@ -13,7 +13,8 @@ import { pause } from './temps.js';
 const S = 100;
 const NS = 'http://www.w3.org/2000/svg';
 const VERBES = { route: 'Route', colonie: 'Colonie', ville: 'Ville', voleur: 'Voleur' };
-const BORDS = [-680, -600, 1360, 1210]; // le décor, objets de la table compris
+// Zone du décor à figer, objets de la table compris : dans les angles du plateau, ou au-dessus et au-dessous.
+const BORDS = { large: [-680, -600, 1360, 1210], haut: [-680, -860, 1360, 1720] };
 const INCLINAISON = 15; // degrés de perspective ajoutés à la vue 3D, table comprise
 
 const hexaPlat = (r, dy = 0) => Array.from({ length: 6 }, (_, i) =>
@@ -62,7 +63,7 @@ export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact
   const plage = (c) => silhouette(100, `fill="${c}" stroke="${c}" stroke-width="24" stroke-linejoin="round"`);
   const mer = `<polygon points="${hexaPlat(554)}" fill="url(#mer)"/>`;
 
-  const socle = `${accessoiresFixes(vue3d)}${vue3d ? `${gradins()}
+  const socle = `<g data-c="accessoires"></g>${vue3d ? `${gradins()}
     ${plan(`<polygon points="${hexaPlat(564)}" fill="#e2cc9c" stroke="#7b5a2e" stroke-width="3" stroke-linejoin="round"/>${mer}`)}`
     : `<polygon points="${hexaPlat(566)}" fill="#e2cc9c" stroke="#7b5a2e" stroke-width="5" stroke-linejoin="round" filter="url(#ombre)"/>${mer}`}`;
   const cotes = vue3d ? `${plan(rivage, 1)}${plan(plage('#8f6c3c'), 0)}${plan(plage(SABLE.tranche), -3)}${plan(plage(SABLE.clair), -7)}` : `${rivage}${plage(SABLE.clair)}`;
@@ -107,6 +108,17 @@ export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact
 
   let enEntree = false; // les tuiles arrivent encore : seul le socle peut être figé
   let copie = 0;
+  let bords = BORDS.large;
+  // Les objets de la table vont là où l'écran laisse de la place.
+  function rangerTable() {
+    const demi = (conteneur.clientHeight / 2) / Math.min(conteneur.clientWidth / VUE[2], conteneur.clientHeight / VUE[3]);
+    const { places: l, haut } = lieux(vue3d, demi, compact && conteneur.clientWidth > conteneur.clientHeight * 1.3);
+    bords = haut ? BORDS.haut : BORDS.large;
+    couche.accessoires.innerHTML = accessoiresFixes(vue3d, l);
+    couche.pioche.setAttribute('transform', pose(l.pioche));
+    couche.desTable.setAttribute('transform', pose(l.des));
+    couche.couts.setAttribute('transform', pose(l.couts));
+  }
   let image = null;
   const retirer = (i) => { if (i) { i.remove(); URL.revokeObjectURL(i.src); } };
   let taille = '';
@@ -117,14 +129,14 @@ export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact
     const echelle = Math.min(l / VUE[2], h / VUE[3]);
     // En pourcentages du plan : l'image suit alors le zoom sans calcul.
     const place = (bord, cote, total) => `${50 + ((bord - cote) * echelle * 100) / total}%`;
-    const cadrage = { left: place(BORDS[0], VUE[0] + VUE[2] / 2, l), top: place(BORDS[1], VUE[1] + VUE[3] / 2, h),
-      width: `${(BORDS[2] * echelle * 100) / l}%`, height: `${(BORDS[3] * echelle * 100) / h}%` };
+    const cadrage = { left: place(bords[0], VUE[0] + VUE[2] / 2, l), top: place(bords[1], VUE[1] + VUE[3] / 2, h),
+      width: `${(bords[2] * echelle * 100) / l}%`, height: `${(bords[3] * echelle * 100) / h}%` };
     if (image) Object.assign(image.style, cadrage);
     const partiel = enEntree;
     const modele = decor.cloneNode(true);
     modele.querySelector('[data-c="socle"]').style.visibility = ''; // masqué à l'écran s'il a déjà été figé seul
     if (partiel) modele.querySelector('[data-c="ile"]').remove();
-    const nouvelle = await photographier(modele, BORDS, echelle);
+    const nouvelle = await photographier(modele, bords, echelle);
     if (!nouvelle) return;
     if (moi !== copie) { retirer(nouvelle); return; } // plateau redimensionné ou fermé entre-temps
     const ancienne = image;
@@ -145,6 +157,7 @@ export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact
     taille = t;
     cadre.querySelector('.table').style.cssText = dimensionTable();
     camera.redimensionner();
+    rangerTable();
     clearTimeout(attente);
     if (premiere) figer(); else attente = setTimeout(figer, 200);
   });
@@ -169,6 +182,10 @@ export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact
   }
   const choisir = (ev) => {
     const clic = ev.type === 'click';
+    if (ev.target.closest('[data-act]')) { // un objet de la table, pas un emplacement
+      if (!clic && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); ev.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+      return;
+    }
     const cible = (clic && aimanter(ev)) || ev.target.closest('[data-cible]');
     if (!cible) { if (clic) surChoix('annuler'); return; } // toucher ailleurs repose la pièce en main
     if (ev.type === 'keydown') {

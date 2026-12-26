@@ -12,10 +12,8 @@
 <body>
 <section id="accueil" hidden></section>
 <div class="jeu" id="jeu" hidden>
-  <aside class="gauche">
-    <div class="titre"><h1>Terres d’Estran</h1><button data-act="plierReserves" id="plier-tout" title="Afficher ou réduire les pièces en réserve de tes adversaires">Réserves</button></div>
-    <div id="joueurs" aria-label="Joueurs"></div>
-  </aside>
+  <h1 class="sr">Terres d’Estran</h1>
+  <div id="joueurs" aria-label="Joueurs"></div>
   <main>
     <div class="bandeau"><div id="consigne" role="status"></div><div id="annonce" role="status" aria-live="polite"></div></div>
     <div id="plateau"></div>
@@ -38,8 +36,7 @@
     <section class="volet cahier" id="volet-journal"><button class="tete" data-act="plier" data-val="journal" aria-expanded="true" aria-controls="journal">Journal</button><ol id="journal" tabindex="0"></ol></section>
   </aside>
   <footer>
-    <div id="main" aria-label="Tes ressources"></div>
-    <div id="cartes" aria-label="Tes cartes développement"></div>
+    <div class="avoir"><div id="main" aria-label="Tes ressources"></div><div id="cartes" aria-label="Tes cartes développement"></div></div>
     <div id="actions"></div>
   </footer>
 </div>

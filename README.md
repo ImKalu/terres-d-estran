@@ -21,14 +21,14 @@ sauvegarde ne passe pas d'un appareil à l'autre. Évite d'ouvrir le jeu dans de
 ### En jeu
 - **Construire :** pendant ton tour, les emplacements que tu peux payer s'affichent sur le plateau. Un premier
   clic fait flotter la pièce, un second au même endroit la pose. Cliquer ailleurs, ou Échap, annule. Même principe
-  pour le voleur. En bas, seules les constructions possibles tout de suite apparaissent ; la flèche **Construire** les
-  montre toutes, avec leur coût.
-- **Échanger :** chaque offre s'adresse à toute la table et monte du bas de l'écran. Celui qui propose choisit
-  ensuite avec qui conclure. Si tout le monde refuse la tienne, **Réinitialiser** permet d'en composer une autre.
+  pour le voleur. En bas, à côté des dés et de l'échange, seules les constructions possibles tout de suite
+  apparaissent. La carte posée près du plateau rappelle tous les coûts : clique dessus pour l'agrandir.
+- **Échanger :** une ligne par ressource. Flèche rouge vers le haut : tu la donnes ; flèche verte vers le bas : tu la
+  reçois. Les offres des autres se lisent pareil. Celui qui propose choisit ensuite avec qui conclure. Si tout le monde refuse la tienne, **Réinitialiser** permet d'en composer une autre.
 - **Ports :** le symbole indique la ressource échangée à 2 contre 1 ; un bateau, toutes à 3 contre 1. Les taux qui
   s'appliquent à toi sont rappelés dans la fenêtre d'échange.
 - **Voleur :** quand tu dois le déplacer, il flotte et suit la souris de tuile en tuile.
-- **Sur téléphone :** pince pour zoomer, glisse pour te déplacer, touche un joueur pour voir ses pièces ; vitesse, son,
+- **Sur téléphone :** pince pour zoomer, glisse pour te déplacer, touche les bandeaux des joueurs pour voir leurs compteurs, puis un joueur pour ses pièces ; vitesse, son,
   journal et statistiques sont dans le menu ☰. Appuyer juste à côté d'un emplacement choisit le plus proche.
 - **Vue :** à plat ou 3D légère (cube en haut à droite, ou touche 3). Molette pour zoomer, glisser pour se déplacer
   une fois zoomé, touche 0 pour recentrer. Le viseur (touche F) rapproche la vue de chaque pose, la tienne comme celles des autres.

@@ -10,6 +10,7 @@ import { grapheDes, grapheBlocages } from './graphes.js';
 import { VITESSES } from './temps.js';
 import { dessinTuile, dessinJeton } from './tuiles.js';
 import { conseilInstallation } from './installation.js';
+import { carteCouts } from './accessoires.js';
 
 export const NOMS_BOTS = ['Maëlle', 'Gaspard', 'Oriane'];
 
@@ -53,6 +54,9 @@ export function accueil(r, reprise) {
   </form>`;
 }
 
+// La carte des coûts, en grand. Un clic n'importe où la repose sur la table.
+export const couts = () => `<form method="dialog" class="loupe"><button aria-label="Fermer la carte des coûts"><svg viewBox="-82 -96 168 196" aria-hidden="true">${carteCouts()}</svg></button></form>`;
+
 export const aide = () => `<form method="dialog" class="fiche large"><h2>Aide-mémoire</h2>
   <h3>Un tour</h3><ol><li>Lance les dés : les tuiles du numéro produisent pour les colonies (1) et les villes (2) voisines.</li>
   <li>Échange et construis dans l’ordre de ton choix.</li><li>Termine ton tour.</li></ol>
@@ -67,7 +71,7 @@ export const aide = () => `<form method="dialog" class="fiche large"><h2>Aide-m�
   ['3', 'vue 3D'], ['+ / −', 'zoom (ou la molette)'], ['0', 'recentrer'], ['F', 'suivre les constructions'], ['M', 'couper le son'], ['H', 'cette aide']]
     .map(([t, x]) => `<span><kbd>${t}</kbd>${x}</span>`).join('')}</div>
   <h3>Échanges avec la banque</h3><p>4 cartes identiques contre 1, 3 avec un port 3:1, 2 pour la ressource d’un port 2:1.</p>
-  <h3>Construire</h3><p>Pendant ton tour, les emplacements possibles apparaissent sur le plateau. Un premier clic fait flotter la pièce, un second au même endroit la pose. Clique ailleurs, ou Échap, pour annuler. Le menu « Construire » rappelle les coûts.</p>
+  <h3>Construire</h3><p>Pendant ton tour, les emplacements possibles apparaissent sur le plateau. Un premier clic fait flotter la pièce, un second au même endroit la pose. Clique ailleurs, ou Échap, pour annuler. La carte posée près du plateau rappelle les coûts : clique dessus pour l’agrandir.</p>
   <div class="duo"><button class="plein">Fermer</button></div></form>`;
 
 export function fin(e, moi) {

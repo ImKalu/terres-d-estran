@@ -34,44 +34,44 @@ h1, h2, h3 { font-family: var(--titre); line-height: 1.15; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ico { width: 1.25em; height: 1.25em; fill: currentColor; flex: none; }
 
-.jeu { display: grid; grid-template: minmax(0, 1fr) auto / 314px minmax(0, 1fr) 262px; gap: 10px 12px; height: 100dvh; padding: 12px 14px; overflow: hidden; overflow: clip; }
-.gauche, .droite { display: flex; flex-direction: column; gap: 9px; min-height: 0; position: relative; z-index: 3; pointer-events: none; }
-.gauche > *, .droite > * { pointer-events: auto; }
-.gauche > .titre { display: flex; align-items: center; justify-content: space-between; padding: 0 46px 0 2px; }
+.jeu { position: relative; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 8px; height: 100dvh; padding: 12px 14px; overflow: hidden; overflow: clip; }
+.droite { position: absolute; z-index: 3; top: 12px; right: 14px; bottom: 92px; width: 262px; display: flex; flex-direction: column; gap: 9px; min-height: 0; pointer-events: none; }
+.droite > * { pointer-events: auto; }
 h1 { color: #fbe9c6; font-size: 22px; letter-spacing: .2px; text-shadow: 0 2px 3px #000a; white-space: nowrap; }
-#joueurs { display: flex; flex-direction: column; gap: 9px; min-height: 0; overflow-y: auto; padding: 4px 0 4px 4px; margin: -4px 0 -4px -4px; }
-.siege { display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 6px; align-items: start; }
-/* Dés du tour, posés sur la table à côté du joueur qui les a lancés */
-.place-des { position: relative; height: 62px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.place-des .de { width: 36px; height: 36px; flex: none; }
-.place-des b { font: 800 22px/1 var(--texte); color: #fbe9c6; text-shadow: 0 2px 3px #000; }
-.sept { color: #ff9d8f !important; }
 
-/* Joueurs : une natte en toile par joueur, avec ses pièces restantes posées dessus */
-.natte { background: var(--papier); border-radius: 7px; box-shadow: 0 5px 10px #0006, 0 0 0 1px #0003; overflow: hidden; }
+/* Joueurs, en haut de l'écran : le nom et les points d'abord, le reste au toucher */
+#joueurs { position: relative; z-index: 4; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 300px); gap: 10px; margin-right: 276px; pointer-events: none; }
+.siege { position: relative; height: 62px; padding-right: 58px; }
+.deplie .siege { height: 106px; } /* la place des pièces en réserve */
+.siege > * { pointer-events: auto; }
+.natte { position: relative; z-index: 1; background: var(--papier); border-radius: 8px; box-shadow: 0 5px 10px #0006, 0 0 0 1px #0003; overflow: hidden; }
 .natte.actif { box-shadow: 0 0 0 3px #ffd45e, 0 6px 14px #0008; }
-.natte header { display: flex; align-items: baseline; gap: 7px; padding: 3px 9px; background: var(--c); color: var(--ct); border-bottom: 1px solid var(--cf); }
-.natte h2 { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.natte header small { font-size: 12px; white-space: nowrap; }
-.natte header { align-items: center; }
+.entete { width: 100%; display: flex; align-items: center; gap: 7px; padding: 3px 9px; background: var(--c); color: var(--ct); text-align: left; }
+.entete .nom { font: 700 17px/1.25 var(--titre); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entete small { font-size: 12px; white-space: nowrap; }
+.entete:focus-visible { outline-offset: -3px; }
 .score { margin-left: auto; white-space: nowrap; }
-.chevron { width: 24px; height: 24px; margin-right: -4px; border-radius: 6px; background: #0002; color: inherit; flex: none; display: grid; place-items: center; }
-.chevron:hover { background: #0004; }
-.chevron::before, .tete::after, #plier-tout::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2.500px 2.500px 0; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
-.chevron[aria-expanded="true"]::before, .tete[aria-expanded="true"]::after, #plier-tout[aria-expanded="true"]::after { transform: translateY(2px) rotate(-135deg); }
 .score b { font: 700 23px/1.1 var(--titre); }
 .score i { font-style: normal; font-size: 13px; font-weight: 600; margin-left: 2px; }
-.infos { display: flex; align-items: center; gap: 4px; padding: 5px 7px 1px; min-height: 29px; }
-.info { display: inline-flex; align-items: center; gap: 3px; padding: 1px 5px 1px 3px; border-radius: 5px; color: var(--encre2); }
+.chevron, .tete::after { width: 7px; height: 7px; flex: none; border: solid currentColor; border-width: 0 2.500px 2.500px 0; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
+.chevron { margin: 0 3px 0 5px; } .tete::after { content: ""; }
+[aria-expanded="true"] > .chevron, .tete[aria-expanded="true"]::after { transform: translateY(2px) rotate(-135deg); }
+.infos { display: flex; align-items: center; gap: 1px; padding: 3px 5px; min-height: 29px; }
+.info { display: inline-flex; align-items: center; gap: 2px; padding: 1px 4px 1px 2px; border-radius: 5px; color: var(--encre2); }
 .info b { color: var(--encre); }
 .info.titre { background: var(--or); color: #3a2400; }
 .info.alerte b { color: var(--alerte); }
-.gains { margin-left: auto; display: flex; align-items: center; gap: 2px; font-weight: 700; color: #35692a; white-space: nowrap; }
+.gains { margin-left: auto; display: flex; align-items: center; gap: 2px; font-weight: 700; color: #35692a; white-space: nowrap; } .gains .puce { padding: 2px 3px; margin: 0; }
 .reserve { display: block; width: 100%; padding: 1px 7px 5px; }
 .reserve text { font: 700 11.5px var(--texte); fill: var(--encre2); }
 .empreinte { fill: none; stroke: #b9a274; stroke-width: 1; stroke-dasharray: 2 2; }
 .absent { opacity: .2; }
 .absent ellipse, .absent path:nth-of-type(n+2) { display: none; }
+/* Dés du tour, posés sur la table à côté du joueur qui les a lancés */
+.place-des { position: absolute; right: 0; top: 2px; width: 52px; display: grid; grid-template-columns: 28px 1fr; gap: 3px; align-items: center; }
+.place-des .de { width: 28px; height: 28px; }
+.place-des b { grid-area: 1 / 2 / 3 / 3; font: 800 19px/1 var(--texte); color: #fbe9c6; text-shadow: 0 2px 3px #000; }
+.sept { color: #ff9d8f !important; }
 
 /* Pastilles ressource */
 .puce { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px; margin: 0 1px; border-radius: 5px; background: var(--f); color: #fffaf0; font-size: 12px; line-height: 1.1; vertical-align: middle; --trait: var(--f); position: relative; }
@@ -84,11 +84,12 @@ h1 { color: #fbe9c6; font-size: 22px; letter-spacing: .2px; text-shadow: 0 2px 3
 
 /* Plateau */
 main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.bandeau { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 86px; flex: none; position: relative; z-index: 2; pointer-events: none; }
+.bandeau { display: flex; justify-content: center; align-items: center; gap: 10px; height: 42px; flex: none; position: relative; z-index: 2; pointer-events: none; }
 #consigne .lien { pointer-events: auto; }
 #consigne, #annonce { padding: 5px 17px; border-radius: 19px; max-width: 100%; }
 #consigne { background: #2a1a0eeb; color: #fbe9c6; font-size: 18px; }
 #consigne.a-toi { background: #ffe08a; color: #2a1a0e; box-shadow: 0 3px 8px #0006; }
+#annonce:empty { display: none; }
 #annonce { opacity: 0; background: var(--papier); font-size: 17.500px; font-weight: 600; box-shadow: 0 3px 9px #0007; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #annonce.visible { opacity: 1; animation: annonce .28s ease-out; }
 #annonce.gain { background: #dff0c4; color: #1f4a1c; }
@@ -103,7 +104,9 @@ main { position: relative; display: flex; flex-direction: column; min-width: 0; 
 .plateau { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 /* Chaque calque est gardé en mémoire à part : animer l'un ne redessine pas les autres */
 .calque { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; pointer-events: none; will-change: transform; }
-.cible, .fantome { pointer-events: auto; }
+.cible, .fantome, .carte-couts { pointer-events: auto; }
+.carte-couts { cursor: zoom-in; outline: none; }
+.carte-couts:focus-visible rect:nth-of-type(2) { stroke: #ffd45e; stroke-width: 6; }
 /* La table suit le plateau : même déplacement, même zoom, même perspective */
 .table { position: absolute; left: 50%; top: 50%; width: var(--cote); height: var(--cote); background: var(--bois) center / var(--veine); transform: translate(-50%, -50%) scale(calc(var(--net, 1) * var(--k))); will-change: transform; }
 /* Décor figé en image : zoomer ou glisser ne redessine plus rien */
@@ -219,13 +222,13 @@ kbd { display: inline-block; padding: 1px 7px; border-radius: 5px; border: 1px s
 .blocages .rail { grid-area: 2 / 1 / 3 / 3; height: 8px; border-radius: 4px; background: var(--papier2); overflow: hidden; }
 .blocages .rail i { display: block; height: 100%; background: var(--c); border-radius: 0 4px 4px 0; box-shadow: inset 0 0 0 1px #1d171266; }
 
-/* Feuille qui monte du bas de l'écran : échanges, défausse, cartes */
-#feuille { position: absolute; z-index: 5; left: 50%; bottom: 0; width: min(660px, 100%); max-height: 100%; overflow-y: auto; padding: 14px 18px 16px; display: grid; gap: 11px; border-radius: 14px; background: var(--papier); box-shadow: 0 -4px 34px #000b, 0 0 0 3px #ffd45e; transform: translate(-50%, calc(100% + 190px)); visibility: hidden; transition: transform .42s cubic-bezier(.3, 0, .6, 1), visibility 0s .42s; }
-#feuille.ouverte { transform: translate(-50%, 0); visibility: visible; transition: transform .5s cubic-bezier(.2, 1, .3, 1), visibility 0s; }
-#feuille h3 { display: flex; align-items: center; justify-content: space-between; font-size: 20px; }
+/* Fenêtre d'échange, de défausse et de cartes : une colonne à gauche, qui laisse voir le plateau */
+#feuille { position: absolute; z-index: 5; left: 0; top: 0; width: 252px; max-height: 100%; overflow-y: auto; padding: 13px 14px 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; border-radius: 14px; background: var(--papier); box-shadow: 0 8px 30px #000a, 0 0 0 3px #ffd45e; transform: translateX(calc(-100% - 40px)); visibility: hidden; transition: transform .36s cubic-bezier(.3, 0, .6, 1), visibility 0s .36s; }
+#feuille.ouverte { transform: none; visibility: visible; transition: transform .45s cubic-bezier(.2, 1, .3, 1), visibility 0s; }
+#feuille h3 { display: flex; align-items: center; justify-content: space-between; font-size: 20px; min-height: 32px; }
 .fermer { width: 32px; height: 32px; border-radius: 50%; background: var(--papier2); font: 700 19px/1 var(--texte); }
 .fermer:hover { background: #dcc48f; }
-.plein, .accepter, .refuser { padding: 11px 16px; border-radius: 8px; background: var(--mer); color: #fff; font-weight: 700; font-size: 15px; box-shadow: 0 3px 0 var(--mer2); }
+.plein, .accepter, .refuser { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 12px; border-radius: 8px; background: var(--mer); color: #fff; font-weight: 700; font-size: 15px; box-shadow: 0 3px 0 var(--mer2); }
 .plein:hover:not(:disabled) { background: #22788d; }
 .plein.second { background: #6a4a1f; box-shadow: 0 3px 0 #452e10; }
 .plein.second:hover:not(:disabled) { background: #82602f; }
@@ -233,37 +236,35 @@ kbd { display: inline-block; padding: 1px 7px; border-radius: 5px; border: 1px s
 .accepter:hover { background: #35914c; }
 .refuser { background: var(--non); box-shadow: 0 3px 0 var(--non2); }
 .refuser:hover { background: #d13237; }
-.accepter.petit { padding: 6px 13px; font-size: 14px; }
 .plein:disabled { background: #cfc0a0; color: #6f6248; box-shadow: none; }
 .discret-b, .fiche .discret { padding: 10px 14px; border-radius: 7px; background: var(--papier2); font-weight: 600; }
-.duo { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
-.rangee { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
-.etage { display: grid; grid-template-columns: 58px 1fr; gap: 8px; align-items: center; }
-.etage > b { font: 700 15px/1.15 var(--titre); }
-.cellule { display: grid; justify-items: center; gap: 4px; padding: 0 0 5px; border-radius: 9px; background: var(--papier2); overflow: hidden; }
-.cellule .img { width: 100%; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 5px 2px; background: var(--f); color: #fffaf0; font-size: 12.500px; font-weight: 700; --trait: var(--f); }
-.cellule .img .ico { width: 20px; height: 20px; }
-.cellule.prise { box-shadow: 0 0 0 3px var(--or); }
-.cellule small { font-size: 12px; color: var(--encre2); }
-.cellule em { font-style: normal; font-weight: 700; }
-.cellule .port { color: #14596a; }
-.pas { display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
-.pas b { min-width: 24px; text-align: center; font-size: 18px; }
-.pas button { width: 32px; height: 32px; border-radius: 7px; background: #fffaf0; font-size: 20px; line-height: 1; font-weight: 700; }
-.pas button:hover:not(:disabled) { background: #ffe08a; }
-.pas button:disabled { opacity: .3; }
-.choix { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 9px; }
+.duo { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+/* Une ligne par ressource. Rouge vers le haut : je donne. Vert vers le bas : je reçois. */
+.rangs { display: grid; gap: 6px; }
+.rang { position: relative; display: grid; grid-template-columns: 46px 1fr 40px 1fr 46px; align-items: center; height: 46px; border-radius: 11px; background: var(--papier2); }
+.rang.donne { background: #f3d3cb; } .rang.recoit { background: #d5ebbf; }
+.res { grid-column: 3; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--f); color: #fffaf0; --trait: var(--f); box-shadow: 0 2px 4px #0004; }
+.res .ico { width: 25px; height: 25px; }
+.rang > b { grid-column: 4; font: 800 22px/1 var(--texte); padding-left: 9px; }
+.rang.donne > b { color: #a51d22; } .rang.recoit > b { color: #1f6a30; }
+.rang > small { grid-area: 1 / 2; justify-self: center; font-size: 11px; line-height: 1.05; text-align: center; color: #8d1a1f; font-weight: 600; }
+.fleche { display: grid; place-items: center; width: 40px; height: 38px; margin: 0 3px; border-radius: 9px; background: none; }
+.fleche.recoit { grid-column: 5; } .fleche.neutre:last-child { grid-column: 5; }
+.fleche .ico { width: 23px; height: 23px; }
+.fleche.donne { color: var(--non); } .fleche.recoit { color: var(--oui); } .fleche.neutre { color: var(--encre2); }
+button.fleche { background: #fffaf0; box-shadow: 0 2px 0 #0002; }
+button.fleche:hover:not(:disabled) { background: #ffe08a; }
+@media (hover: none) { button.fleche:hover:not(:disabled) { background: #fffaf0; } button.fleche:active:not(:disabled) { background: #ffe08a; } }
+button.fleche:disabled { opacity: .28; box-shadow: none; }
+.rang.manque .res { filter: saturate(.25) brightness(.85); box-shadow: 0 0 0 3px var(--non); }
+.suite:not(.duo) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.suite .ico { width: 19px; height: 19px; } .suite button { padding-inline: 5px; gap: 7px; }
+.choix { display: grid; gap: 9px; }
 .choix button { display: grid; gap: 3px; padding: 12px; border-radius: 8px; background: var(--papier2); font-size: 16px; }
-.choix button:hover, .ressources button:hover { background: #dcc48f; }
+.choix button:hover { background: #dcc48f; } .ressources button:hover { box-shadow: 0 0 0 3px #ffd45e; }
 .ressources { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
-.ressources button { display: grid; justify-items: center; gap: 5px; padding: 9px 4px; border-radius: 8px; background: var(--papier2); font-weight: 600; }
-.troc { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: center; }
-.troc > .ico { width: 38px; height: 38px; color: var(--mer); }
-.troc > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; padding: 8px 8px 11px; border-radius: 10px; background: var(--papier2); }
-.troc small { flex-basis: 100%; text-align: center; font-size: 14px; font-weight: 700; }
-.gros { position: relative; width: 70px; height: 78px; padding: 7px 2px 5px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; border-radius: 9px; border: 3px solid #fffaf0; background: linear-gradient(160deg, var(--l), var(--f) 65%); color: #fffaf0; font-size: 12px; font-weight: 700; box-shadow: 0 3px 7px #0006; --trait: var(--f); }
-.gros .ico { width: 34px; height: 34px; }
-.gros b { position: absolute; top: -9px; right: -9px; min-width: 28px; height: 28px; display: grid; place-items: center; border-radius: 14px; background: #2a1a0e; color: #ffe9b8; font-size: 17px; border: 2px solid #fffaf0; }
+.ressources button { display: grid; place-items: center; height: 42px; border-radius: 10px; background: var(--f); color: #fffaf0; --trait: var(--f); }
+.ressources .ico { width: 25px; height: 25px; }
 .detail { list-style: none; padding: 0; display: grid; gap: 7px; font-size: 15px; }
 .detail li { display: flex; align-items: center; gap: 9px; }
 .conseil { font-size: 15px !important; padding: 11px 14px; border-radius: 9px; background: #2a1a0ed9; }
@@ -271,17 +272,15 @@ kbd { display: inline-block; padding: 1px 7px; border-radius: 5px; border: 1px s
 .conseil svg { width: 19px; height: 19px; fill: currentColor; vertical-align: -4px; }
 #installation { display: grid; }
 #installation:not(:empty) { margin-top: 10px; }
-.avis { list-style: none; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
-.avis li { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 6px; border-radius: 8px; background: var(--papier2); font-size: 14px; }
-.avis li span { font-weight: 600; color: var(--encre2); }
-.avis .oui { background: #d5ebbf; box-shadow: inset 0 0 0 2px var(--oui); } .avis .oui span { color: #1c5529; }
-.avis .non { background: #f3d3cb; box-shadow: inset 0 0 0 2px var(--non); } .avis .non span { color: #8d1a1f; }
-.avis .attend span { animation: respirer 1.2s ease-in-out infinite; }
+.avis { list-style: none; padding: 0; display: grid; gap: 6px; font-size: 15px; }
+.avis li { display: flex; align-items: center; justify-content: space-between; min-height: 26px; padding: 0 4px; }
+.avis .ico { width: 17px; height: 17px; vertical-align: middle; }
+.avis .oui span { color: var(--oui); } .avis .non span { color: var(--non); }
+.avis .attend span { font: 800 20px/1 var(--texte); color: var(--encre2); animation: respirer 1.2s ease-in-out infinite; }
+.avis .accepter { width: 100%; justify-content: space-between; }
 @keyframes respirer { 50% { opacity: .4; } }
 .issue { padding: 11px; border-radius: 8px; background: var(--papier2); text-align: center; font-size: 16px; font-weight: 700; }
-.issue.oui { background: var(--oui); color: #fff; } .issue.non { background: #6b5a48; color: #fff; }
-.duo .issue.non { align-self: center; padding: 4px; background: none; color: #8d1a1f; }
-.impossible { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 9px 14px; font-weight: 600; }
+.issue.oui { background: #d5ebbf; color: #1c5529; } .issue.non { background: #f3d3cb; color: #8d1a1f; }
 .jauge { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--papier2); overflow: hidden; }
 .jauge i { display: block; height: 100%; background: var(--encre2); transform-origin: left; animation: vider linear both; }
 @keyframes vider { to { transform: scaleX(0); } }
@@ -301,8 +300,9 @@ kbd { display: inline-block; padding: 1px 7px; border-radius: 5px; border: 1px s
 .de-mini { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 2px; border-radius: 4px; background: #fff; border: 1px solid #a58a54; font-weight: 700; }
 
 /* Bas : main du joueur et actions */
-footer { position: relative; z-index: 6; grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; min-height: 62px; pointer-events: none; }
-footer > *, #actions > * { pointer-events: auto; }
+footer { position: relative; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 60px; pointer-events: none; }
+.avoir { display: flex; align-items: center; gap: 22px; min-width: 0; }
+#main > *, #cartes > *, #actions > * { pointer-events: auto; }
 #main { display: flex; gap: 12px; padding: 0 8px 0 4px; }
 .carte-r { position: relative; width: 54px; height: 54px; display: grid; place-items: center; border-radius: 13px; background: var(--f); border: 2.500px solid var(--papier); box-shadow: 0 3px 7px #0007; color: #fffaf0; --trait: var(--f); }
 .carte-r .ico { width: 31px; height: 31px; }
@@ -310,7 +310,7 @@ footer > *, #actions > * { pointer-events: auto; }
 .carte-r em { position: absolute; left: -9px; top: -9px; padding: 1px 6px; border-radius: 12px; background: #3f8f35; color: #fff; font: 800 13px/1.3 var(--texte); border: 2px solid var(--papier); animation: arrivee .45s cubic-bezier(.3, 1.6, .6, 1); }
 @keyframes arrivee { from { transform: scale(0); } }
 .carte-r.zero { filter: saturate(.3) brightness(.75); }
-#cartes { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; padding: 3px; margin: -3px; }
+#cartes { min-width: 0; display: flex; gap: 6px; overflow-x: auto; padding: 3px; margin: -3px; } #cartes:empty { display: none; }
 .carte-d { position: relative; flex: 0 1 78px; min-width: 62px; height: 60px; border-radius: 10px; padding: 5px 4px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; background: #4a3a63; color: #f3e9ff; border: 2.500px solid var(--papier); font-size: 11.500px; font-weight: 600; line-height: 1.1; }
 .carte-d .ico { width: 25px; height: 25px; }
 .carte-d b { position: absolute; top: 2px; right: 5px; }
@@ -321,32 +321,23 @@ footer > *, #actions > * { pointer-events: auto; }
 .batir > .ico { width: 25px; height: 25px; color: var(--moi); stroke: #1d1712; stroke-width: 1.5; }
 .batir[aria-disabled="true"] { background: #d3c4a2; color: #5d5038; }
 .batir[aria-disabled="true"] > .ico { color: #8d7e62; }
-.batir:hover[aria-disabled="false"], .batir.choisi, .deplier:hover { box-shadow: 0 0 0 3px #ffd45e, 0 4px 8px #0006; }
+.batir:hover:not(:disabled):not([aria-disabled="true"]), .batir.choisi { box-shadow: 0 0 0 3px #ffd45e, 0 4px 8px #0006; }
 .batir.echanger > .ico { color: var(--mer); stroke: none; }
-/* Une construction devient possible : elle sort du menu */
+/* Une construction devient possible : elle apparaît */
 .batir[data-act="batir"] { animation: arrivee .35s cubic-bezier(.3, 1.4, .6, 1); }
-.deplier { background: #2a1a0ee6; color: #fbe9c6; }
-.deplier > .ico { color: #fbe9c6; stroke: none; width: 21px; height: 21px; transform: translateX(-8px); }
-.deplier::after { content: ""; position: absolute; top: 15px; left: calc(50% + 9px); width: 8px; height: 8px; border: solid currentColor; border-width: 2.500px 0 0 2.500px; transform: rotate(45deg); transition: transform .2s; }
-.deplier[aria-expanded="true"]::after { transform: translateY(-3px) rotate(225deg); }
-.menu-batir { position: absolute; right: 0; bottom: calc(100% + 10px); width: 318px; display: grid; gap: 6px; padding: 9px; border-radius: 13px; background: var(--papier); box-shadow: 0 6px 26px #000a; animation: sortir .22s ease-out; }
-@keyframes sortir { from { transform: translateY(14px); opacity: 0; } }
-.ligne-batir { display: grid; grid-template-columns: 26px 1fr auto auto; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 9px; background: #fffaf0; font-size: 15px; font-weight: 700; text-align: left; }
-.ligne-batir > .ico { width: 25px; height: 25px; color: var(--moi); stroke: #1d1712; stroke-width: 1.5; }
-.ligne-batir kbd { font-size: 11px; color: var(--encre2); border-color: #0003; }
-.ligne-batir[aria-disabled="true"] { background: var(--papier2); color: var(--encre2); }
-.ligne-batir[aria-disabled="true"] > .ico { color: #a89a7c; stroke: none; }
-.ligne-batir:hover { box-shadow: 0 0 0 2px #ffd45e; }
-.cout { display: flex; justify-content: center; gap: 2px; }
-.cout .puce { padding: 3px; margin: 0; }
-.cout .manque { opacity: .35; }
-.principal { position: relative; min-width: 148px; height: 60px; padding: 0 14px; border-radius: 10px; background: var(--mer); color: #fff; font: 700 18px/1.2 var(--titre); box-shadow: 0 4px 0 var(--mer2), 0 7px 12px #0007; }
-.principal kbd { display: block; width: max-content; margin: 2px auto 0; font-size: 11px; opacity: .85; }
-.principal:hover:not(:disabled) { background: #22788d; }
-.principal:disabled { background: #5d4a37; color: #cdb893; box-shadow: none; }
+@keyframes sortir { from { transform: translateY(14px) scale(.8); opacity: 0; } }
+.batir.principal { width: 104px; background: var(--mer); color: #fff; box-shadow: 0 4px 0 var(--mer2), 0 7px 12px #0007; }
+.batir.principal > .ico { color: #fff; stroke: none; width: 30px; height: 30px; }
+.batir.principal:hover:not(:disabled) { background: #22788d; }
+.batir.principal:disabled { background: #5d4a37; color: #cdb893; box-shadow: none; } .batir.principal:disabled > .ico { color: #cdb893; }
+/* À moi de lancer : les dés invitent à cliquer */
+.batir.des:not(:disabled) > .ico { animation: inviter 1.6s ease-in-out infinite; }
+@keyframes inviter { 0%, 60%, 100% { transform: none; } 70% { transform: rotate(-14deg) scale(1.12); } 85% { transform: rotate(12deg) scale(1.12); } }
 
 /* Fenêtres */
 dialog { margin: auto; padding: 0; border: 0; border-radius: 12px; background: var(--papier); color: var(--encre); box-shadow: 0 20px 60px #000c; max-height: 94dvh; }
+dialog:has(.loupe) { background: none; box-shadow: none; overflow: visible; }
+.loupe button { display: block; padding: 0; background: none; outline: none; cursor: zoom-out; animation: sortir .25s ease-out; } .loupe svg { display: block; width: min(80vw, 66vh, 400px); }
 dialog::backdrop { background: #1a0d06a6; }
 .fiche { width: min(410px, 92vw); padding: 22px 26px; display: grid; gap: 12px; }
 .fiche.large { width: min(640px, 94vw); }
@@ -399,24 +390,21 @@ output { font: 700 19px var(--titre); color: var(--mer); }
 .scores .gagnant { background: #ffe6a0; }
 /* Écrans bas */
 @media (max-height: 800px) and (min-width: 1000px) {
-  .jeu h1 { font-size: 21px; } .jeu { padding: 8px 12px; gap: 8px 12px; } .gauche, #joueurs { gap: 6px; }
-  .natte h2 { font-size: 15px; } .score b { font-size: 19px; } .infos { min-height: 24px; padding-top: 3px; } .chevron { height: 20px; }
-  .reserve { height: 50px; padding-bottom: 3px; }
+  .jeu { padding: 8px 12px; gap: 6px; } .droite { top: 8px; right: 12px; bottom: 76px; }
   footer { min-height: 54px; } .carte-r { width: 48px; height: 48px; } .carte-r .ico { width: 27px; height: 27px; }
-  .batir, .principal, .carte-d { height: 54px; } .batir > .ico { width: 22px; height: 22px; } .principal { font-size: 16px; } .carte-d { font-size: 11px; }
-  .bandeau { height: 72px; gap: 4px; } #consigne, #annonce { padding: 4px 15px; font-size: 16px; } .outils button { height: 28px; }
+  .batir, .carte-d { height: 54px; } .batir > .ico { width: 22px; height: 22px; } .batir.principal > .ico { width: 26px; height: 26px; } .carte-d { font-size: 11px; }
+  .bandeau { height: 36px; } #consigne, #annonce { padding: 4px 15px; font-size: 16px; } .outils button { height: 28px; }
+  .rang { height: 42px; } .res { width: 34px; height: 34px; } .fleche { height: 34px; }
   #accueil { padding: 14px; } #accueil .fiche { gap: 8px; padding: 14px 22px; } #accueil .segments span, .bascules button { padding: 6px 4px; } .couleurs i { width: 28px; height: 28px; } .lancer-partie { padding: 9px; } #accueil .fiche h2 { font-size: 26px; }
 }
-@media (min-width: 1000px) and (max-width: 1250px) {
-  .jeu { grid-template-columns: 280px minmax(0, 1fr) 240px; }
-  footer { gap: 9px; } #main { gap: 10px; } #actions { gap: 5px; } #cartes { gap: 4px; }
-  .carte-r { width: 44px; height: 44px; } .carte-r .ico { width: 25px; height: 25px; } .batir { width: 72px; font-size: 12px; } .principal { min-width: 128px; padding: 0 8px; }
-  .jeu h1 { font-size: 18px; } .etage { grid-template-columns: 48px 1fr; } .rangee { gap: 5px; }
-  .cellule .img { font-size: 11px; gap: 3px; } .cellule .img .ico { width: 16px; height: 16px; } .cellule small { font-size: 11px; text-align: center; }
-  .pas { gap: 1px; } .pas button { width: 25px; height: 29px; } .pas b { min-width: 18px; font-size: 16px; }
-  .carte-d { min-width: 50px; font-size: 10px; }
-  .gains .puce { padding: 1px 2px; } #accueil { gap: 30px; }
+@media (min-width: 1000px) and (max-width: 1320px) {
+  #joueurs { margin-right: 250px; gap: 4px; } .droite { width: 240px; } .entete small, .natte .gains { display: none; }
+  .siege { padding-right: 50px; } .place-des { width: 46px; } .infos { gap: 0; padding: 3px 4px; } .info { padding: 1px 3px; }
+  footer { gap: 9px; } .avoir { gap: 14px; } #main { gap: 10px; } #actions { gap: 5px; } #cartes { gap: 4px; }
+  .carte-r { width: 44px; height: 44px; } .carte-r .ico { width: 25px; height: 25px; } .batir { width: 72px; font-size: 12px; } .batir.principal { width: 88px; }
+  .carte-d { min-width: 50px; font-size: 10px; } #feuille { width: 226px; } #accueil { gap: 30px; }
 }
+@media (min-width: 1000px) and (max-width: 1140px) { .info { font-size: 13px; padding: 1px 2px; gap: 1px; } .info .ico { width: 14px; height: 14px; } .siege { padding-right: 46px; } }
 /* ------------------------------------------------------------------ téléphones et petites tablettes
    Un seul écran, sans défilement : joueurs, plateau, main et commandes. Le reste est dans un tiroir. */
 @media (max-width: 999px), (max-height: 520px) {
@@ -424,11 +412,15 @@ output { font: 700 19px var(--titre); color: var(--mer); }
   body { background-attachment: scroll; touch-action: manipulation; }
   .jeu { position: fixed; inset: 0; height: auto; gap: 6px;
     padding: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)); }
-  .gauche > .titre, .ligne-batir kbd, .principal kbd, .natte header small, .chevron, .natte .gains, .natte .reserve, #cartes:empty, .cellule .img span { display: none; }
-  .natte header { padding: 2px 6px; gap: 4px; cursor: pointer; } .natte h2 { font-size: 13.500px; flex: 1; min-width: 0; } .score b { font-size: 18px; } .score i { font-size: 11px; }
+  .entete small, .chevron, .natte .gains, .batir > span, .carte-d span { display: none; }
+  #joueurs { gap: 5px; margin: 0; } .siege { height: 54px; padding: 0; }
+  .entete { height: 30px; padding: 0 8px; gap: 4px; } .entete .nom { font-size: 15px; flex: 1; min-width: 0; } .score b { font-size: 19px; } .score i { font-size: 11px; }
+  .natte.ouverte { animation: deplier .18s ease-out; } @keyframes deplier { from { clip-path: inset(-9px -9px 46px); } to { clip-path: inset(-9px); } }
+  .infos { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 5px 4px; min-height: 0; cursor: pointer; }
+  .place-des { inset: 34px 0 auto; width: auto; display: flex; justify-content: center; gap: 4px; } .place-des .de { width: 20px; height: 20px; } .place-des b { font-size: 16px; }
   .natte.actif { box-shadow: 0 0 0 2.500px #ffd45e, 0 4px 9px #0007; }
   .info { font-size: 12.500px; padding: 0 2px; gap: 2px; } .info .ico { width: 14px; height: 14px; }
-  .bandeau { gap: 4px; } .bandeau > * { flex: none; } #consigne { font-size: 15px; padding: 4px 13px; } #annonce { font-size: 14px; padding: 4px 13px; white-space: normal; text-align: center; border-radius: 14px; }
+  .bandeau { flex-direction: column; justify-content: flex-start; gap: 4px; height: 62px; padding: 0 46px; } .bandeau > * { flex: none; } #consigne { font-size: 15px; padding: 4px 13px; } #annonce { font-size: 14px; padding: 4px 13px; white-space: normal; text-align: center; border-radius: 14px; }
   #consigne .lien { padding: 4px; }
   .rond ellipse { stroke-width: 4; } .arete .point { stroke-width: 12; } .arete .contour { stroke-width: 19; } .arete.discret .point { stroke-width: 8; } .arete.discret .contour { stroke-width: 14; }
   .anneau, .pion-voleur.leve .corps { filter: none; } /* allège le dessin sur téléphone */
@@ -439,33 +431,26 @@ output { font: 700 19px var(--titre); color: var(--mer); }
   /* Tiroir : vitesse, affichage, son, statistiques et journal */
   #ouvrir-tiroir { display: grid; place-items: center; position: absolute; z-index: 5; right: 0; top: 0; width: 42px; height: 42px; border-radius: 11px; background: #2a1a0eeb; color: #fbe9c6; }
   #ouvrir-tiroir .ico { width: 23px; height: 23px; }
-  .droite { position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; width: min(330px, 88vw); padding: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) 12px; background: #3b2112 var(--bois) center / cover; box-shadow: -8px 0 30px #000a; transform: translateX(105%); visibility: hidden; transition: transform .3s cubic-bezier(.3, .9, .3, 1), visibility 0s .3s; pointer-events: auto; overflow-y: auto; }
+  .droite { position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; width: min(330px, 88vw); gap: 9px; padding: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) 12px; background: #3b2112 var(--bois) center / cover; box-shadow: -8px 0 30px #000a; transform: translateX(105%); visibility: hidden; transition: transform .3s cubic-bezier(.3, .9, .3, 1), visibility 0s .3s; pointer-events: auto; overflow-y: auto; }
   .tiroir .droite { transform: none; visibility: visible; transition: transform .3s cubic-bezier(.3, .9, .3, 1), visibility 0s; }
   #voile { display: block; position: fixed; inset: 0; z-index: 29; background: #0009; opacity: 0; pointer-events: none; transition: opacity .3s; }
   .tiroir #voile { opacity: 1; pointer-events: auto; }
   .barre button, .barre select { padding: 10px; } .outils button { height: 42px; } .outils .ico { width: 21px; height: 21px; } .tete { padding: 12px 14px; }
   .cahier { min-height: 190px; }
 
-  /* Commandes, puis mes ressources tout en bas : une fenêtre d'échange s'ouvre au-dessus sans les cacher */
-  footer { grid-column: auto; min-width: 0; min-height: 0; flex-wrap: wrap; gap: 7px 6px; }
-  #actions { display: contents; }
-  footer::before, footer::after { content: ""; flex-basis: 100%; }
-  .batir { order: 1; flex: 1 1 0; min-width: 58px; width: auto; height: 50px; padding: 5px 1px; font-size: 11.500px; } .batir > .ico { width: 21px; height: 21px; } .deplier > .ico { width: 18px; height: 18px; } .deplier::after { top: 12px; }
-  footer::before { order: 2; }
-  #cartes { order: 3; flex: 0 1 auto; gap: 4px; padding: 2px; margin: -2px; } .carte-d { flex: 0 0 52px; min-width: 0; height: 46px; padding: 3px 1px; font-size: 9.500px; border-width: 2px; } .carte-d .ico { width: 20px; height: 20px; }
-  .principal { order: 4; flex: 1 1 130px; min-width: 0; height: 46px; font-size: 18px; }
-  footer::after { order: 5; }
-  #main { order: 6; flex: 1 1 100%; justify-content: center; gap: 24px; height: 42px; padding: 8px 0 0; }
+  /* Deux lignes en bas : les commandes en symboles, puis ce que j'ai en main */
+  footer { min-width: 0; min-height: 0; }
+  #actions { gap: 6px; } .avoir { gap: 14px; }
+  .batir { width: auto; min-width: 0; height: 46px; padding: 0; justify-content: center; border-radius: 11px; } .batir > .ico { width: 26px; height: 26px; } .batir.principal > .ico { width: 31px; height: 31px; }
+  #main { gap: 19px; height: 40px; padding: 6px 13px 0 0; align-items: center; }
   .carte-r { width: 34px; height: 34px; border-width: 2px; border-radius: 9px; } .carte-r .ico { width: 20px; height: 20px; }
   .carte-r b { top: -8px; right: -13px; min-width: 21px; height: 21px; padding: 0 4px; font-size: 13px; border-width: 1.500px; } .carte-r em { left: 2px; top: auto; bottom: -11px; font-size: 11px; padding: 0 5px; border-width: 1.500px; }
-  .menu-batir { left: 0; right: 0; width: auto; bottom: calc(100% + 8px); } .ligne-batir { grid-template-columns: 26px 1fr auto; }
+  #cartes { gap: 5px; padding: 6px 2px 2px; margin: 0; } .carte-d { flex: 0 0 34px; min-width: 0; width: 34px; height: 34px; padding: 0; justify-content: center; border-width: 2px; border-radius: 9px; } .carte-d .ico { width: 21px; height: 21px; } .carte-d b { top: -7px; right: -6px; font-size: 10.500px; padding: 0 3px; border-radius: 7px; background: #2a1a0e; color: #ffe9b8; }
 
-  #feuille { position: fixed; bottom: calc(56px + env(safe-area-inset-bottom)); width: calc(100% - 12px); max-height: calc(100dvh - 130px); border-radius: 16px; padding: 12px; gap: 9px; }
-  #feuille h3 { font-size: 18px; } .fermer { width: 40px; height: 40px; }
-  .etage { grid-template-columns: 1fr; gap: 3px; } .rangee { gap: 4px; }
-  .cellule .img { padding: 5px 1px; } .cellule .img .ico { width: 23px; height: 23px; } .pas { gap: 0; width: 100%; justify-content: space-between; padding: 0 2px; } .pas button { width: 27px; height: 38px; } .pas b { min-width: 0; font-size: 16px; } .cellule small { font-size: 11px; line-height: 1.25; text-align: center; }
-  .plein, .accepter, .refuser { padding: 12px 8px; } .gros { width: 58px; height: 66px; font-size: 11px; } .troc { gap: 8px; } .avis { gap: 5px; } .avis li { padding: 6px 3px; font-size: 13px; }
-  .choix { grid-auto-flow: row; }
+  #feuille { width: min(250px, 74vw); border-radius: 16px; padding: 11px 12px 12px; gap: 9px; }
+  #feuille h3 { font-size: 18px; min-height: 34px; } .fermer { width: 36px; height: 36px; }
+  .rang { height: 44px; } .res { width: 36px; height: 36px; }
+  .plein, .accepter, .refuser { padding: 12px 8px; }
 
   #lancer { padding: 12px 17px; gap: 11px; top: 50%; } #lancer .de { width: 60px; height: 60px; } #lancer b { font-size: 46px; min-width: 56px; }
   #appel { padding: 18px 26px; top: 50%; } #appel b { font-size: 29px; } #appel span { font-size: 15px; }
@@ -479,29 +464,43 @@ output { font: 700 19px var(--titre); color: var(--mer); }
 /* Une fois le jeu installé, l'iPhone annonce une hauteur sans la barre d'état et laisse une bande vide en bas :
    donner au document la hauteur réelle de l'écran suffit à la récupérer */
 @media (display-mode: standalone) and (max-width: 999px), (display-mode: standalone) and (max-height: 520px) { html, body { height: 100lvh; } }
+/* iOS floute le haut des apps web jusqu'à 28 points sous la barre d'état : les joueurs commencent en dessous */
+@media (display-mode: standalone) and (max-width: 999px) and (min-height: 521px) { .jeu { padding-top: calc(28px + env(safe-area-inset-top)); } }
 /* Debout */
 @media (max-width: 999px) and (min-height: 521px) {
-  .jeu { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
-  #joueurs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; overflow: visible; padding: 2px; margin: -2px; }
-  .siege { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
-  .infos { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 2px; padding: 3px 4px; min-height: 0; }
-  .place-des { flex-direction: row; justify-content: center; height: 24px; } .place-des .de { width: 22px; height: 22px; } .place-des b { font-size: 17px; }
-  .bandeau { height: 62px; padding: 0 44px; }
-  .avec-feuille #actions > *, .avec-feuille #cartes { visibility: hidden; } /* la fenêtre prend leur place */
+  #joueurs { grid-auto-columns: minmax(0, 1fr); } .deplie .siege { height: 54px; }
+  footer { flex-direction: column; align-items: stretch; gap: 6px; }
+  .batir { flex: 1 1 0; max-width: 78px; } .batir.principal { flex-grow: 1.800; max-width: 128px; } #actions { justify-content: center; } .batir.des > .ico { width: 36px; height: 36px; }
+  /* Compteurs dépliés : la consigne et le menu descendent d'autant, sans redimensionner le plateau */
+  .deplie .place-des { top: 82px; } .bandeau, #ouvrir-tiroir { transition: transform .18s; } .deplie ~ main .bandeau, .deplie ~ main #ouvrir-tiroir { transform: translateY(50px); }
+  .avoir { order: 2; justify-content: center; } .avoir:has(#cartes:not(:empty)) { gap: 8px; } .avoir:has(#cartes:not(:empty)) #main { gap: 12px; }
+  #joueurs[data-n="4"] .entete { padding: 0 6px; gap: 2px; } #joueurs[data-n="4"] .nom { font-size: 14px; }
+  /* La fenêtre s'ouvre au-dessus de mes ressources, à la place des commandes */
+  #feuille { position: fixed; top: auto; left: calc(8px + env(safe-area-inset-left)); bottom: calc(58px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 170px); }
+  .avec-feuille #actions { visibility: hidden; }
   #accueil { grid-template-columns: minmax(0, 520px); } .etalage { max-width: 300px; margin: 8px auto; } #accueil .deux { grid-template-columns: 1fr; }
 }
-/* Couché : joueurs à gauche, commandes à droite */
+/* Couché : le plateau au centre sur toute la hauteur, les joueurs dans les coins du haut, les commandes dans ceux du bas */
 @media (max-height: 520px) {
-  .jeu { grid-template: minmax(0, 1fr) / 126px minmax(0, 1fr) 236px; }
-  #joueurs { gap: 5px; overflow: visible; padding: 2px; margin: -2px; } .siege { display: block; position: relative; }
-  .infos { gap: 0; padding: 2px 3px; min-height: 0; justify-content: space-between; } .info { font-size: 12px; padding: 0 1px; } .info .ico { width: 13px; height: 13px; }
-  .place-des { position: absolute; left: calc(100% + 6px); top: 0; height: auto; gap: 2px; } .place-des .de { width: 23px; height: 23px; } .place-des b { font-size: 16px; }
-  .bandeau { position: absolute; left: 32px; right: 46px; top: 0; bottom: 0; height: auto; pointer-events: none; } #consigne { font-size: 13.500px; padding: 3px 11px; }
-  /* Les nouvelles vont sous les joueurs, pour ne pas couvrir la première rangée de tuiles */
-  #annonce { position: absolute; left: -164px; bottom: 0; width: 126px; max-width: none; font-size: 12.500px; line-height: 1.25; padding: 5px 7px; border-radius: 10px; }
-  footer { align-content: flex-end; } .batir { flex-basis: 70px; height: 46px; } #main { gap: 15px; padding-right: 9px; } .menu-batir { top: 0; bottom: auto; left: auto; right: calc(100% + 8px); width: 286px; }
+  .jeu { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  main, #joueurs, footer { grid-area: 1 / 1; }
+  #joueurs { align-self: start; grid-auto-flow: row; grid-template-columns: 132px 1fr 132px; gap: 5px 0; }
+  .siege { grid-column: 3; height: 30px; } .siege:first-child, #joueurs[data-n="4"] .siege:nth-child(2) { grid-column: 1; }
+  .siege:first-child { grid-row: 1; } .siege:nth-child(2) { grid-row: 1; } .siege:nth-child(3) { grid-row: 2; }
+  #joueurs[data-n="4"] .siege:nth-child(2) { grid-row: 2; } #joueurs[data-n="4"] .siege:nth-child(3) { grid-row: 1; } #joueurs[data-n="4"] .siege:nth-child(4) { grid-row: 2; }
+  .deplie .siege { height: 53px; } .infos { grid-template-columns: repeat(4, auto); padding: 3px 5px; } .info { font-size: 12px; padding: 0; } .info .ico { width: 13px; height: 13px; }
+  .place-des { inset: 4px auto auto calc(100% + 7px); } .siege:not(:first-child) .place-des { inset: 4px calc(100% + 7px) auto auto; } #joueurs[data-n="4"] .siege:nth-child(2) .place-des { inset: 4px auto auto calc(100% + 7px); }
+  /* Consigne et nouvelles sous mon bandeau, pour ne rien couvrir du plateau */
+  .bandeau { position: absolute; left: 0; top: 37px; width: 138px; height: auto; padding: 0; align-items: stretch; gap: 5px; } .jeu:has(#joueurs[data-n="4"]) .bandeau { top: 72px; } .deplie ~ main .bandeau { top: 60px; } .jeu:has(#joueurs.deplie[data-n="4"]) .bandeau { top: 118px; }
+  #consigne, #annonce { font-size: 13px; line-height: 1.25; padding: 5px 9px; border-radius: 10px; text-align: center; white-space: normal; }
+  #ouvrir-tiroir { top: 72px; } .deplie ~ main #ouvrir-tiroir { top: 118px; }
+  footer { align-self: end; align-items: flex-end; } .avoir { flex-direction: column-reverse; align-items: flex-start; gap: 2px; } #main { gap: 16px; }
+  #actions { gap: 5px; max-width: 250px; flex-wrap: wrap-reverse; justify-content: flex-end; } .batir { width: 41px; height: 42px; } .batir.principal { width: 56px; } .batir.des { width: 76px; }
+  /* La fenêtre d'échange se met en deux colonnes, au-dessus de mes ressources */
+  #feuille { position: absolute; width: 334px; max-height: calc(100% - 50px); grid-template-columns: 190px minmax(0, 1fr); column-gap: 12px; } #feuille h3 { font-size: 16px; } .fermer { flex: none; width: 30px; height: 30px; } #feuille .suite button { font-size: 13px; gap: 5px; padding: 11px 4px; } #feuille > * { grid-column: 1 / -1; }
+  #feuille:has(.rangs) h3 { grid-area: 1 / 2; align-self: start; } #feuille .rangs { grid-area: 1 / 1 / 4 / 2; align-content: start; gap: 4px; } #feuille:has(.rangs) p { grid-area: 2 / 2; font-size: 13px; } #feuille:has(.rangs) .suite { grid-area: 3 / 2; align-self: end; grid-auto-flow: row; }
+  .rang { height: min(40px, 11.500dvh); grid-template-columns: 38px 1fr 34px 1fr 38px; } .res { width: 32px; height: min(32px, 10dvh); } .fleche { width: 34px; height: min(34px, 10.500dvh); margin: 0 2px; } .rang > b { font-size: 18px; padding-left: 6px; } .rang > small { font-size: 9.500px; }
   #accueil { grid-template-columns: minmax(0, 300px) minmax(0, 440px); align-items: start; } #accueil .deux { grid-template-columns: 1fr 1fr; } .etalage { margin: 6px 0; }
-  #feuille { bottom: calc(6px + env(safe-area-inset-bottom)); left: calc(6px + env(safe-area-inset-left)); width: calc(100% - 256px - env(safe-area-inset-left) - env(safe-area-inset-right)); max-height: calc(100dvh - 12px); transform: translate(0, calc(100% + 60px)); } #feuille.ouverte { transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
@@ -510,10 +509,8 @@ output { font: 700 19px var(--titre); color: var(--mer); }
 <body>
 <section id="accueil" hidden></section>
 <div class="jeu" id="jeu" hidden>
-  <aside class="gauche">
-    <div class="titre"><h1>Terres d’Estran</h1><button data-act="plierReserves" id="plier-tout" title="Afficher ou réduire les pièces en réserve de tes adversaires">Réserves</button></div>
-    <div id="joueurs" aria-label="Joueurs"></div>
-  </aside>
+  <h1 class="sr">Terres d’Estran</h1>
+  <div id="joueurs" aria-label="Joueurs"></div>
   <main>
     <div class="bandeau"><div id="consigne" role="status"></div><div id="annonce" role="status" aria-live="polite"></div></div>
     <div id="plateau"></div>
@@ -536,8 +533,7 @@ output { font: 700 19px var(--titre); color: var(--mer); }
     <section class="volet cahier" id="volet-journal"><button class="tete" data-act="plier" data-val="journal" aria-expanded="true" aria-controls="journal">Journal</button><ol id="journal" tabindex="0"></ol></section>
   </aside>
   <footer>
-    <div id="main" aria-label="Tes ressources"></div>
-    <div id="cartes" aria-label="Tes cartes développement"></div>
+    <div class="avoir"><div id="main" aria-label="Tes ressources"></div><div id="cartes" aria-label="Tes cartes développement"></div></div>
     <div id="actions"></div>
   </footer>
 </div>
@@ -2431,6 +2427,14 @@ const TRACES = {
   viseur: '<path fill-rule="evenodd" d="M21 2h6v6.300A16 16 0 0 1 39.700 21H46v6h-6.300A16 16 0 0 1 27 39.700V46h-6v-6.300A16 16 0 0 1 8.300 27H2v-6h6.300A16 16 0 0 1 21 8.300Zm3 12a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 5.500a4.500 4.500 0 1 1 0 9 4.500 4.500 0 0 1 0-9z"/>',
   note: '<path d="M17 8 42 3v30.500a7.500 6.500 0 1 1-5-6.100V14l-15 3v22.500a7.500 6.500 0 1 1-5-6.100z"/>',
   son: '<path d="M4 17h9L25 6v36L13 31H4zM30 15q6 9 0 18l3.500 2.500q8.500-11.500 0-23zM36 9q10 15 0 30l3.500 2.500q12.500-17.500 0-35z"/>',
+  haut: '<path d="M24 4 43 24H32v20H16V24H5Z"/>',
+  bas: '<path d="M24 44 43 24H32V4H16v20H5Z"/>',
+  des: '<path fill-rule="evenodd" d="M6 19h15a4 4 0 0 1 4 4v15a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V23a4 4 0 0 1 4-4Zm2 3.500a2.600 2.600 0 1 0 0 5.200 2.600 2.600 0 0 0 0-5.200Zm5.500 5.400a2.600 2.600 0 1 0 0 5.200 2.600 2.600 0 0 0 0-5.200Zm5.500 5.400a2.600 2.600 0 1 0 0 5.200 2.600 2.600 0 0 0 0-5.200ZM31 6h11a4 4 0 0 1 4 4v11a4 4 0 0 1-4 4H31a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4Zm1.500 3.300a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600Zm8 0a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600Zm-8 7.800a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600Zm8 0a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600Z"/>',
+  fin: '<path d="M4 26 11 18.500 19.500 27 37 8l7.500 7L20 41.500Z"/>',
+  croix: '<path d="M11 4 24 17 37 4l7 7-13 13 13 13-7 7-13-13-13 13-7-7 13-13L4 11Z"/>',
+  retour: '<path d="M25 9V1L11 13l14 12v-8a10.500 10.500 0 1 1-10.500 11H6.500A18.500 18.500 0 1 0 25 9Z"/>',
+  banque: '<path d="M24 3 45 14v5H3v-5ZM8 22h6v14H8zM21 22h6v14h-6zM34 22h6v14h-6zM4 39h40v6H4z"/>',
+  joueurs: '<circle cx="17" cy="15" r="8.500"/><path d="M2 43c0-12 6-16.500 15-16.500S32 31 32 43Z"/><circle cx="35" cy="17.500" r="6.500"/><path d="M35.500 43H46.500c0-10-4-15-11-15-1.500 0-3 .3-4 1 3 3.500 4 8 4 14Z"/>',
   echange: '<path d="M4 17h27V9l13 11.500L31 32v-8H4zM44 40H20v5L9 37l11-8v5h24z" transform="translate(0 -3)"/>',
 };
 
@@ -2816,7 +2820,8 @@ return { PENTE, sol, nuance, solide, boite, colonie3d, ville3d, voleur3d, route3
 __m["ui/accessoires.js"] = (() => {
 // Objets posés sur la table autour du plateau, dans les deux vues. La pioche baisse au fil des
 // achats et les dés montrent le dernier lancer ; le reste est décoratif.
-const { traceIcone } = __m["ui/icones.js"];
+const { traceIcone, COULEURS_RESSOURCES } = __m["ui/icones.js"];
+const { RESSOURCES, COUTS } = __m["moteur/constantes.js"];
 const { de3d, carteTable, boussole, PENTE } = __m["ui/relief.js"];
 
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -2849,25 +2854,53 @@ const chope3d = `<ellipse cx="9" cy="24" rx="40" ry="20" fill="#000" opacity=".3
 
 // ---------------------------------------------------------------- disposition
 
+// Où poser chaque objet : [x, y, taille]. Sur un téléphone debout, il y a de la place au-dessus et au-dessous
+// du plateau ; couché, à droite. Sinon, tout se range dans les angles.
 const LIEUX = {
-  plat: { cartes: [-474, -404], boussole: [476, -408], etoile: [-552, -262], monnaie: [540, -262], rouleau: [-540, 258], chope: [532, 262], pioche: [-478, 404], des: [474, 404] },
-  relief: { cartes: [-478, -368], boussole: [482, -372], etoile: [-556, -238], monnaie: [548, -240], rouleau: [-552, 232], chope: [548, 226], pioche: [-486, 380], des: [478, 376] },
+  plat: { couts: [-476, 414], boussole: [476, -408], etoile: [-552, -262], monnaie: [540, -262], rouleau: [-540, 258], chope: [532, 262], pioche: [-474, -404], des: [474, 404] },
+  relief: { couts: [-486, 388], boussole: [482, -372], etoile: [-556, -238], monnaie: [548, -240], rouleau: [-552, 232], chope: [548, 226], pioche: [-478, -368], des: [478, 376] },
 };
-const en = ([x, y], contenu, suite = '') => `<g transform="translate(${x} ${y}) ${suite}">${contenu}</g>`;
+const COUCHE = { couts: [775, 75, 1.35], des: [660, -100] }; // les boutons occupent les angles du bas
+// Debout : x, puis de quel côté du plateau et à quelle taille.
+const DEBOUT = { pioche: [-440, -1, 1.35], etoile: [-215, -0.97, 1.3], monnaie: [190, -1.01, 1.3], boussole: [430, -0.99, 1.3], couts: [-415, 1, 1.42], rouleau: [-120, 0.98, 1.3], chope: [165, 0.99, 1.25], des: [425, 0.98, 1.3] };
+// demi : demi-hauteur visible autour du centre du plateau. couche : téléphone tenu à l'horizontale.
+// Renvoie la place de chaque objet, et s'ils débordent au-dessus et au-dessous du plateau.
+function lieux(vue3d, demi, couche) {
+  const angles = LIEUX[vue3d ? 'relief' : 'plat'];
+  const bord = vue3d ? 490 : 500;
+  const bande = demi - bord; // bois visible entre le plateau et les commandes
+  if (couche) return { places: { ...angles, ...COUCHE }, haut: false };
+  if (bande < 185) return { places: angles, haut: false };
+  const milieu = bord + Math.min(bande / 2, 150);
+  const k = Math.min(1, (bande - 12) / (vue3d ? 240 : 266));
+  const places = Object.fromEntries(Object.entries(DEBOUT).map(([nom, [x, part, taille]]) =>
+    [nom, [x, Math.round(milieu * part * (vue3d && part > 0 ? 0.965 : 1)), Number((taille * k).toFixed(2))]])); // la perspective agrandit ce qui est près
+  return { places, haut: true };
+}
+const pose = ([x, y, taille = 1], suite = '') => `translate(${x} ${y}) scale(${taille}) ${suite}`;
+const en = (lieu, contenu, suite = '') => `<g transform="${pose(lieu, suite)}">${contenu}</g>`;
 
-function accessoiresFixes(vue3d) {
-  const l = LIEUX[vue3d ? 'relief' : 'plat'];
+function accessoiresFixes(vue3d, l) {
   const aplati = vue3d ? `scale(1 ${PENTE})` : '';
-  const eventail = [['bois', '#2f6d46', -0.5, -30, 10], ['cereales', '#d39a1e', -0.12, -4, -2], ['terre', '#b5512c', 0.3, 26, 8]].map(([r, c, a, x, y]) => (vue3d
-    ? `<g transform="translate(${x} ${y})">${carteTable(c, a, traceIcone(r))}</g>` : carteDessus(c, a, traceIcone(r), x, y))).join('');
   const rose = vue3d ? boussole : `<circle cx="6" cy="9" r="49" fill="#000" opacity=".33"/><g transform="scale(1 1.390)">${boussole.slice(boussole.indexOf('<ellipse rx="46"'))}</g>`;
-  return `${en(l.cartes, eventail)}${en(l.boussole, rose)}${en(l.etoile, etoileMer, aplati)}${en(l.monnaie, monnaie(vue3d ? PENTE : 1, vue3d))}
+  return `${en(l.boussole, rose)}${en(l.etoile, etoileMer, aplati)}${en(l.monnaie, monnaie(vue3d ? PENTE : 1, vue3d))}
     ${en(l.rouleau, `<g transform="rotate(${vue3d ? 50 : 60})">${carteRoulee}</g>`, aplati)}${en(l.chope, vue3d ? chope3d : chope2d)}`;
 }
-// Ceux qui changent pendant la partie, à part du décor figé.
+// Pense-bête : ce que coûte chaque construction, en symboles. Le même dessin sert sur la table et en grand.
+function carteCouts() {
+  const lignes = [['route', 'route'], ['colonie', 'colonie'], ['ville', 'ville'], ['carte', 'developpement']].map(([ico, objet], i) => {
+    const y = -65 + i * 43.500;
+    const prix = RESSOURCES.flatMap((r) => Array(COUTS[objet][r] || 0).fill(r)).map((r, k) => `<g transform="translate(${-33 + k * 20} ${y - 9.500})">
+      <rect width="19" height="19" rx="5" fill="${COULEURS_RESSOURCES[r].fond}"/><g transform="translate(2.300 2.300) scale(.3)" fill="#fff9e8" style="--trait:${COULEURS_RESSOURCES[r].fond}">${traceIcone(r)}</g></g>`).join('');
+    return `${i ? `<path d="M-68 ${y - 21.500}H68" stroke="#d8c194" stroke-width="1.400"/>` : ''}<g transform="translate(-67 ${y - 14}) scale(.58)" fill="#4a3524">${traceIcone(ico)}</g>${prix}`;
+  }).join('');
+  return `<rect x="-74" y="-86" width="156" height="184" rx="11" fill="#000" opacity=".3"/><rect x="-79" y="-93" width="158" height="186" rx="11" fill="#fbf3de" stroke="#a5834b" stroke-width="2"/>${lignes}`;
+}
+
+// Ceux qui changent pendant la partie, ou qui se touchent : à part du décor figé.
 function accessoiresMobiles(vue3d) {
-  const l = LIEUX[vue3d ? 'relief' : 'plat'];
-  return `<g data-c="pioche" transform="translate(${l.pioche})"></g><g data-c="desTable" transform="translate(${l.des})"></g>`;
+  return `<g data-c="pioche"></g><g data-c="desTable"></g>
+    <g data-c="couts"><g class="carte-couts" data-act="couts" role="button" tabindex="0" aria-label="Agrandir la carte des coûts" transform="${vue3d ? `scale(1 ${PENTE})` : ''} rotate(-7)">${carteCouts()}</g></g>`;
 }
 
 function dessinPioche(n, vue3d) {
@@ -2881,7 +2914,7 @@ const dessinDes = ([a, b], vue3d) => (vue3d
   ? `<g transform="translate(-34 -10)">${de3d(a, -0.45)}</g><g transform="translate(34 16)">${de3d(b, 0.62)}</g>`
   : `<g transform="translate(-32 -12)">${deDessus(a, -0.35)}</g><g transform="translate(30 18)">${deDessus(b, 0.5)}</g>`);
 
-return { accessoiresFixes, accessoiresMobiles, dessinPioche, dessinDes };
+return { lieux, pose, accessoiresFixes, carteCouts, accessoiresMobiles, dessinPioche, dessinDes };
 })();
 __m["ui/image.js"] = (() => {
 // Fige un dessin SVG en image. Un téléphone redessine un SVG à chaque cran de zoom ; une image, elle,
@@ -3126,7 +3159,7 @@ const { topologieDe } = __m["plateau/generation.js"];
 const { COULEURS_RESSOURCES, COULEURS_JOUEURS, pieceColonie, pieceVille, pieceVoleur, traitRoute, traceIcone } = __m["ui/icones.js"];
 const { pointsHex, dessinTuile, dessinJeton, objetsTuile, couleurSol, SABLE } = __m["ui/tuiles.js"];
 const { PENTE, colonie3d, ville3d, voleur3d, route3d, disque, gradins } = __m["ui/relief.js"];
-const { accessoiresFixes, accessoiresMobiles, dessinPioche, dessinDes } = __m["ui/accessoires.js"];
+const { accessoiresFixes, accessoiresMobiles, dessinPioche, dessinDes, lieux, pose } = __m["ui/accessoires.js"];
 const { photographier } = __m["ui/image.js"];
 const { creerCamera } = __m["ui/camera.js"];
 const { dimensionTable } = __m["ui/table.js"];
@@ -3135,7 +3168,8 @@ const { pause } = __m["ui/temps.js"];
 const S = 100;
 const NS = 'http://www.w3.org/2000/svg';
 const VERBES = { route: 'Route', colonie: 'Colonie', ville: 'Ville', voleur: 'Voleur' };
-const BORDS = [-680, -600, 1360, 1210]; // le décor, objets de la table compris
+// Zone du décor à figer, objets de la table compris : dans les angles du plateau, ou au-dessus et au-dessous.
+const BORDS = { large: [-680, -600, 1360, 1210], haut: [-680, -860, 1360, 1720] };
 const INCLINAISON = 15; // degrés de perspective ajoutés à la vue 3D, table comprise
 
 const hexaPlat = (r, dy = 0) => Array.from({ length: 6 }, (_, i) =>
@@ -3184,7 +3218,7 @@ function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact = fals
   const plage = (c) => silhouette(100, `fill="${c}" stroke="${c}" stroke-width="24" stroke-linejoin="round"`);
   const mer = `<polygon points="${hexaPlat(554)}" fill="url(#mer)"/>`;
 
-  const socle = `${accessoiresFixes(vue3d)}${vue3d ? `${gradins()}
+  const socle = `<g data-c="accessoires"></g>${vue3d ? `${gradins()}
     ${plan(`<polygon points="${hexaPlat(564)}" fill="#e2cc9c" stroke="#7b5a2e" stroke-width="3" stroke-linejoin="round"/>${mer}`)}`
     : `<polygon points="${hexaPlat(566)}" fill="#e2cc9c" stroke="#7b5a2e" stroke-width="5" stroke-linejoin="round" filter="url(#ombre)"/>${mer}`}`;
   const cotes = vue3d ? `${plan(rivage, 1)}${plan(plage('#8f6c3c'), 0)}${plan(plage(SABLE.tranche), -3)}${plan(plage(SABLE.clair), -7)}` : `${rivage}${plage(SABLE.clair)}`;
@@ -3229,6 +3263,17 @@ function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact = fals
 
   let enEntree = false; // les tuiles arrivent encore : seul le socle peut être figé
   let copie = 0;
+  let bords = BORDS.large;
+  // Les objets de la table vont là où l'écran laisse de la place.
+  function rangerTable() {
+    const demi = (conteneur.clientHeight / 2) / Math.min(conteneur.clientWidth / VUE[2], conteneur.clientHeight / VUE[3]);
+    const { places: l, haut } = lieux(vue3d, demi, compact && conteneur.clientWidth > conteneur.clientHeight * 1.3);
+    bords = haut ? BORDS.haut : BORDS.large;
+    couche.accessoires.innerHTML = accessoiresFixes(vue3d, l);
+    couche.pioche.setAttribute('transform', pose(l.pioche));
+    couche.desTable.setAttribute('transform', pose(l.des));
+    couche.couts.setAttribute('transform', pose(l.couts));
+  }
   let image = null;
   const retirer = (i) => { if (i) { i.remove(); URL.revokeObjectURL(i.src); } };
   let taille = '';
@@ -3239,14 +3284,14 @@ function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact = fals
     const echelle = Math.min(l / VUE[2], h / VUE[3]);
     // En pourcentages du plan : l'image suit alors le zoom sans calcul.
     const place = (bord, cote, total) => `${50 + ((bord - cote) * echelle * 100) / total}%`;
-    const cadrage = { left: place(BORDS[0], VUE[0] + VUE[2] / 2, l), top: place(BORDS[1], VUE[1] + VUE[3] / 2, h),
-      width: `${(BORDS[2] * echelle * 100) / l}%`, height: `${(BORDS[3] * echelle * 100) / h}%` };
+    const cadrage = { left: place(bords[0], VUE[0] + VUE[2] / 2, l), top: place(bords[1], VUE[1] + VUE[3] / 2, h),
+      width: `${(bords[2] * echelle * 100) / l}%`, height: `${(bords[3] * echelle * 100) / h}%` };
     if (image) Object.assign(image.style, cadrage);
     const partiel = enEntree;
     const modele = decor.cloneNode(true);
     modele.querySelector('[data-c="socle"]').style.visibility = ''; // masqué à l'écran s'il a déjà été figé seul
     if (partiel) modele.querySelector('[data-c="ile"]').remove();
-    const nouvelle = await photographier(modele, BORDS, echelle);
+    const nouvelle = await photographier(modele, bords, echelle);
     if (!nouvelle) return;
     if (moi !== copie) { retirer(nouvelle); return; } // plateau redimensionné ou fermé entre-temps
     const ancienne = image;
@@ -3267,6 +3312,7 @@ function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact = fals
     taille = t;
     cadre.querySelector('.table').style.cssText = dimensionTable();
     camera.redimensionner();
+    rangerTable();
     clearTimeout(attente);
     if (premiere) figer(); else attente = setTimeout(figer, 200);
   });
@@ -3291,6 +3337,10 @@ function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact = fals
   }
   const choisir = (ev) => {
     const clic = ev.type === 'click';
+    if (ev.target.closest('[data-act]')) { // un objet de la table, pas un emplacement
+      if (!clic && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); ev.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+      return;
+    }
     const cible = (clic && aimanter(ev)) || ev.target.closest('[data-cible]');
     if (!cible) { if (clic) surChoix('annuler'); return; } // toucher ailleurs repose la pièce en main
     if (ev.type === 'keydown') {
@@ -3672,7 +3722,8 @@ const derniereProduction = (v) => {
   return ev?.tour === v.tour && v.phase !== 'fin' ? ev : null;
 };
 
-// desVus : dés posés à côté du joueur qui les a lancés, pendant tout son tour.
+// Un bandeau par joueur : son nom et ses points. Un appui montre le reste : tous les compteurs sur
+// téléphone, les pièces en réserve sur ordinateur. desVus : dés posés près de celui qui les a lancés.
 function joueurs(v, meta, { desVus, plis, compact }) {
   const sc = SCENARIOS[v.scenario];
   const prod = derniereProduction(v);
@@ -3682,19 +3733,19 @@ function joueurs(v, meta, { desVus, plis, compact }) {
     const moi = p.id === meta.humain;
     const cache = moi ? L.cartesPoint(v, p.id) : 0;
     const gains = prod?.gains[p.id];
-    const plie = Boolean(plis.reserves[p.id]);
+    const ouvert = compact ? Boolean(plis.infos) : Boolean(plis.pieces[p.id]);
     const info = (ico, n, titre, marque = '') => `<span class="info ${marque}" title="${titre}">${icone(ico)}<b>${n}</b><span class="sr">${titre}</span></span>`;
-    return `<div class="siege" data-j="${p.id}"><section class="natte ${v.actif === p.id ? 'actif' : ''} ${attendus.includes(p.id) ? 'attendu' : ''}" style="--c:${c.base};--cf:${c.fonce};--ct:${c.texte}">
-      <header ${compact ? `data-act="voirJoueur" data-val="${p.id}"` : ''}><h2>${echapper(p.nom)}</h2><small>${moi ? (p.nom === 'Toi' ? '' : 'toi') : meta.nomsNiveaux[p.id]}</small>
-        <span class="score" title="Points visibles${cache ? `, plus ${cache} carte(s) Point secrète(s)` : ''}"><b>${L.pointsPublics(v, p.id)}</b>${cache ? `<i>+${cache}</i>` : ''}</span>
-        <button class="chevron" data-act="plierReserve" data-val="${p.id}" data-k="pli${p.id}" aria-expanded="${!plie}" title="${plie ? 'Afficher' : 'Réduire'} les pièces en réserve" aria-label="Pièces en réserve de ${echapper(p.nom)}"></button></header>
-      <div class="infos">
+    const infos = `<div class="infos" ${compact ? `data-act="voirJoueur" data-val="${p.id}"` : ''}>
         ${info('main', p.nbCartes, `${p.nbCartes} cartes ressource en main`, `en-main ${p.nbCartes > 7 ? 'alerte' : ''}`)}
         ${info('carte', p.nbDev, `${p.nbDev} cartes développement en main`)}
         ${info('chevalier', p.chevaliers, `${p.chevaliers} chevaliers joués${v.armee === p.id ? ' : Armée la plus puissante, 2 points' : ''}`, v.armee === p.id ? 'titre' : '')}
         ${info('routes', p.longueur, `Route continue de ${p.longueur}${v.routeLongue === p.id ? ' : Route la plus longue, 2 points' : ''}`, v.routeLongue === p.id ? 'titre' : '')}
-        <span class="gains">${gains ? `+ ${lot(gains)}` : ''}</span>
-      </div>${plie ? '' : reserve(p, sc)}</section>
+        <span class="gains">${gains ? lot(gains) : ''}</span></div>`;
+    return `<div class="siege" data-j="${p.id}"><section class="natte ${v.actif === p.id ? 'actif' : ''} ${attendus.includes(p.id) ? 'attendu' : ''} ${ouvert ? 'ouverte' : ''}" style="--c:${c.base};--cf:${c.fonce};--ct:${c.texte}">
+      <button class="entete" data-act="${compact ? 'infosJoueurs' : 'pieces'}" data-val="${p.id}" data-k="j${p.id}" aria-expanded="${ouvert}" title="${ouvert ? 'Réduire' : 'Voir'} ${compact ? 'les compteurs des joueurs' : 'les pièces en réserve'}">
+        <span class="nom">${echapper(p.nom)}</span><small>${moi ? (p.nom === 'Toi' ? '' : 'toi') : meta.nomsNiveaux[p.id]}</small>
+        <span class="score" title="Points visibles${cache ? `, plus ${cache} carte(s) Point secrète(s)` : ''}"><b>${L.pointsPublics(v, p.id)}</b>${cache ? `<i>+${cache}</i>` : ''}</span><i class="chevron"></i></button>
+      ${compact && !ouvert ? '' : infos}${!compact && ouvert ? reserve(p, sc) : ''}</section>
       <div class="place-des">${desVus?.j === p.id ? `${face(desVus.des[0])}${face(desVus.des[1])}<b class="${desVus.des[0] + desVus.des[1] === 7 ? 'sept' : ''}">${desVus.des[0] + desVus.des[1]}</b>` : ''}</div></div>`;
   }).join('');
 }
@@ -3768,27 +3819,21 @@ function empechement(v, moi, objet) {
   return null;
 }
 
-// Seules les constructions possibles tout de suite sont proposées ; le menu « Construire » les montre
-// toutes, avec leur coût et ce qui manque.
-function actions(v, moi, mode, occupe, menuOuvert) {
+// Une seule ligne de symboles : l'action du moment (dés, puis fin du tour), l'échange, et les
+// constructions possibles tout de suite. Leur coût est sur la carte posée près du plateau.
+function actions(v, moi, mode, occupe) {
   const p = v.joueurs[moi];
-  const touche = (t) => `<kbd>${t}</kbd>`;
-  const objets = Object.entries(OBJETS).map(([o, { nom }]) => ({ o, nom, refus: empechement(v, moi, o) }));
-  const dessin = (o) => icone(o === 'developpement' ? 'carte' : o);
-  const cout = (o) => RESSOURCES.flatMap((r) => Array.from({ length: COUTS[o][r] || 0 }, (_, i) =>
-    jetonRessource(r, null, p.ressources[r] > i ? '' : 'manque'))).join('');
-  const menu = objets.map(({ o, nom, refus }) => `<button class="ligne-batir" data-act="batir" data-val="${o}" data-k="m-${o}" aria-disabled="${refus !== null}" title="${echapper(refus || `Construire : ${nom}`)}">
-    ${dessin(o)}<span>${nom}</span><span class="cout">${cout(o)}</span>${touche({ route: 'R', colonie: 'C', ville: 'V', developpement: 'D' }[o])}</button>`).join('');
-  const possibles = objets.filter((x) => x.refus === null).map(({ o, nom }) =>
-    `<button class="batir ${mode === o ? 'choisi' : ''}" data-act="batir" data-val="${o}" data-k="b-${o}" aria-disabled="false" title="Construire : ${nom}">${dessin(o)}<span>${nom}</span></button>`).join('');
+  const bouton = (classe, act, val, ico, nom, touche, titre, etat = '') => `<button class="${classe}" data-act="${act}" ${val ? `data-val="${val}"` : ''} data-k="${val ? `b-${val}` : act === 'echanger' ? 'ech' : 'main'}" ${etat}
+    title="${titre}${touche ? ` (touche ${touche})` : ''}" aria-label="${titre}">${icone(ico)}<span>${nom}</span></button>`;
   const monTour = v.actif === moi && v.phase !== 'fin';
   const peutEchanger = monTour && v.phase === 'principal' && taille(p.ressources) > 0;
   const principal = monTour && v.phase === 'lancer'
-    ? `<button class="principal" data-act="lancer" data-k="main" ${occupe ? 'disabled' : ''}>Lancer les dés${touche('Espace')}</button>`
-    : `<button class="principal" data-act="finTour" data-k="main" ${monTour && v.phase === 'principal' ? '' : 'disabled'}>Terminer le tour${touche('T')}</button>`;
-  return `${menuOuvert ? `<div class="menu-batir" role="group" aria-label="Toutes les constructions">${menu}</div>` : ''}${possibles}
-    <button class="batir deplier" data-act="plier" data-val="batir" data-k="pli-batir" aria-expanded="${Boolean(menuOuvert)}" title="Toutes les constructions et leur coût">${icone('ville')}<span>Construire</span></button>
-    <button class="batir echanger" data-act="echanger" data-k="ech" aria-disabled="${!peutEchanger}" title="Échanger avec la banque ou les joueurs (touche E)">${icone('echange')}<span>Échanger</span></button>${principal}`;
+    ? bouton('batir principal des', 'lancer', '', 'des', 'Lancer', 'Espace', 'Lancer les dés', occupe ? 'disabled' : '')
+    : bouton('batir principal', 'finTour', '', 'fin', 'Terminer', 'T', 'Terminer le tour', monTour && v.phase === 'principal' ? '' : 'disabled');
+  const touches = { route: 'R', colonie: 'C', ville: 'V', developpement: 'D' };
+  const possibles = Object.entries(OBJETS).filter(([o]) => empechement(v, moi, o) === null).map(([o, { nom }]) =>
+    bouton(`batir ${mode === o ? 'choisi' : ''}`, 'batir', o, o === 'developpement' ? 'carte' : o, nom, touches[o], `Construire : ${nom}`, 'aria-disabled="false"')).join('');
+  return `${principal}${bouton('batir echanger', 'echanger', '', 'echange', 'Échanger', 'E', 'Échanger avec la banque ou les joueurs', `aria-disabled="${!peutEchanger}"`)}${possibles}`;
 }
 
 const offrePossible = (v, moi) => contient(v.joueurs[moi].ressources, v.offre.recoit);
@@ -3808,7 +3853,7 @@ function consigne(v, meta, ui) {
   if (ui.fantome) return ui.compact ? 'Touche encore pour <b>poser</b>' : 'Clique encore au même endroit pour <b>poser</b>';
   if (v.phase === 'defausse' && v.defausses[moi]) return `Un 7 ! Défausse <b>${v.defausses[moi]} cartes</b>`;
   if (v.phase === 'defausse') return 'Un 7 ! Les joueurs trop chargés défaussent…';
-  if (v.phase === 'echange' && v.offre.de !== moi && v.offre.cibles.includes(moi) && v.offre.reponses[moi] === undefined) return `<b>${nom}</b> propose un échange${ui.compact ? '' : ' à toute la table'}`;
+  if (v.phase === 'echange' && v.offre.de !== moi && v.offre.cibles.includes(moi) && v.offre.reponses[moi] === undefined) return `<b>${nom}</b> propose un échange`;
   if (v.actif !== moi) return `Au tour de <b>${nom}</b>`;
   switch (v.phase) {
     case 'placementColonie': return `Place ta <b>${v.placement.index < v.joueurs.length ? 'première' : 'deuxième'} colonie</b>`;
@@ -3817,23 +3862,27 @@ function consigne(v, meta, ui) {
     case 'voleur': return 'Pose le <b>voleur</b> sur une autre tuile';
     case 'vol': return 'À qui voles-tu <b>une carte</b> ?';
     case 'routesGratuites': return `Pose une <b>route gratuite</b> (encore ${v.routesGratuites})`;
-    case 'echange': return 'Les autres joueurs étudient ton offre';
+    case 'echange': return 'Les autres réfléchissent…';
     default:
       if (ui.mode) return `Choisis l’emplacement : <b>${OBJETS[ui.mode].nom.toLowerCase()}</b> <button data-act="annulerMode" class="lien">Annuler</button>`;
-      return ui.compact ? 'Construis, échange ou <b>termine</b>' : 'Construis sur le plateau, échange, ou <b>termine ton tour</b>';
+      return 'Construis, échange ou <b>termine</b>';
   }
 }
 
-// ---------------------------------------------------------------- feuille du bas de l'écran
+// ---------------------------------------------------------------- fenêtre d'échange, de défausse et de cartes
 
-const pas = (act, r, n, max, qui) => `<span class="pas"><button data-act="${act}" data-val="${r}:-1" data-k="${act}${r}-" ${n <= 0 ? 'disabled' : ''} aria-label="Moins de ${nomRessource(r)} ${qui}">−</button>
-  <b>${n}</b><button data-act="${act}" data-val="${r}:1" data-k="${act}${r}+" ${n >= max ? 'disabled' : ''} aria-label="Plus de ${nomRessource(r)} ${qui}">+</button></span>`;
-
-const cellule = (act, r, n, max, qui, note = '') => `<div class="cellule ${n ? 'prise' : ''}" style="--f:${COULEURS_RESSOURCES[r].fond}">
-  <span class="img" title="${nomRessource(r)}">${icone(r)}<span>${nomRessource(r)}</span></span>${pas(act, r, n, max, qui)}${note ? `<small>${note}</small>` : ''}</div>`;
-
-const grosLot = (l) => RESSOURCES.filter((r) => l[r] > 0).map((r) =>
-  `<span class="gros" style="--f:${COULEURS_RESSOURCES[r].fond};--l:${COULEURS_RESSOURCES[r].clair}">${icone(r)}<b>${l[r]}</b><span>${nomRessource(r)}</span></span>`).join('');
+// Une ligne par ressource, la même partout : flèche rouge vers le haut, ce qui part de ma main ;
+// flèche verte vers le bas, ce qui y arrive. n < 0 : je donne. n > 0 : je reçois.
+// haut et bas : { act, val, inactif, neutre } pour un bouton, true pour une simple flèche, rien sinon.
+const fleche = (sens, r, x) => {
+  if (!x) return '<span></span>';
+  const classe = `fleche ${x.neutre ? 'neutre' : sens === 'haut' ? 'donne' : 'recoit'}`;
+  if (x === true) return `<span class="${classe}">${icone(sens)}</span>`;
+  const dire = x.neutre ? `Reprendre : ${nomRessource(r)}` : `${sens === 'haut' ? 'Donner' : 'Recevoir'} : ${nomRessource(r)}`;
+  return `<button class="${classe}" data-act="${x.act}" data-val="${x.val || r}" data-k="${x.act}${r}${sens}" ${x.inactif ? 'disabled' : ''} title="${dire}" aria-label="${dire}">${icone(sens)}</button>`;
+};
+const rang = (r, n, { haut, bas, note = '', manque = false } = {}) => `<div class="rang ${n < 0 ? 'donne' : n > 0 ? 'recoit' : ''} ${manque ? 'manque' : ''}" style="--f:${COULEURS_RESSOURCES[r].fond}">
+  ${fleche('haut', r, haut)}<span class="res" title="${nomRessource(r)}">${icone(r)}<span class="sr">${n < 0 ? 'Tu donnes' : n > 0 ? 'Tu reçois' : ''} ${nomRessource(r)}${manque ? ', il t’en manque' : ''}</span></span><b>${n ? Math.abs(n) : ''}</b>${note ? `<small>${note}</small>` : ''}${fleche('bas', r, bas)}</div>`;
 
 const fermer = '<button class="fermer" data-act="fermer" data-k="x" aria-label="Fermer">×</button>';
 
@@ -3863,43 +3912,39 @@ function suiviOffre(v) {
   return suivi;
 }
 
+// Une offre, la mienne ou celle d'un autre, présentée comme la fenêtre où je compose les miennes.
 function feuilleOffre(v, moi, { attenteOffre, facteur, rester }) {
   const o = suiviOffre(v);
   const mienne = o.j === moi;
   const [jeDonne, jeRecois] = mienne ? [o.donne, o.recoit] : [o.recoit, o.donne];
   const nom = (k, toi) => nomJoueur(v, k, moi, toi);
-  const avis = o.cibles.map((k) => {
+  const enCours = !o.fin && o.reponses[moi] === undefined && o.cibles.includes(moi);
+  const lignes = [...RESSOURCES.filter((r) => jeDonne[r] > 0).map((r) => rang(r, -jeDonne[r], { haut: true, manque: enCours && v.joueurs[moi].ressources[r] < jeDonne[r] })),
+    ...RESSOURCES.filter((r) => jeRecois[r] > 0).map((r) => rang(r, jeRecois[r], { bas: true }))].join('');
+  // Ce que répondent les autres : un symbole suffit. Un joueur qui accepte mon offre devient un bouton.
+  const avis = o.cibles.filter((k) => k !== moi).map((k) => {
     const rep = o.reponses[k];
-    const [classe, texte] = rep === undefined ? ['attend', k === moi ? 'à toi de répondre' : 'réfléchit…'] : rep ? ['oui', k === moi ? 'tu acceptes' : 'accepte'] : ['non', k === moi ? 'tu refuses' : 'refuse'];
-    const bouton = mienne && rep && !o.fin ? `<button class="accepter petit" data-act="conclure" data-val="${k}" data-k="c${k}">Échanger</button>` : '';
-    return `<li class="${classe}">${nom(k)}<span>${texte}</span>${bouton}</li>`;
+    const [classe, signe, dire] = rep === undefined ? ['attend', '…', 'réfléchit'] : rep ? ['oui', icone('fin'), 'accepte'] : ['non', icone('croix'), 'refuse'];
+    return mienne && rep && !o.fin ? `<li><button class="accepter" data-act="conclure" data-val="${k}" data-k="c${k}" aria-label="Échanger avec ${echapper(v.joueurs[k].nom)}">${nom(k)}${signe}</button></li>`
+      : `<li class="${classe}">${nom(k)}<span aria-label="${dire}">${signe}</span></li>`;
   }).join('');
-  let bas;
+  let bas = '';
   if (o.fin) {
     const conclu = o.fin.t === 'echange';
-    const texte = conclu
-      ? (o.fin.j === moi || o.fin.avec === moi ? `Échange conclu avec ${nom(o.fin.j === moi ? o.fin.avec : o.fin.j)} !` : `${nom(o.fin.j)} échange avec ${nom(o.fin.avec)}.`)
-      : o.fin.t === 'offreRefusee' ? 'Personne n’accepte cette offre.' : mienne ? 'Tu retires ton offre.' : `${nom(o.j)} retire son offre.`;
-    bas = rester // mon offre refusée par tous : je peux en composer une autre sans rouvrir la fenêtre
-      ? `<div class="duo"><p class="issue non">${texte}</p><button class="plein" data-act="reinitialiser" data-k="re">Réinitialiser</button></div>`
-      : `<p class="issue ${conclu ? 'oui' : 'non'}">${texte}</p>`;
+    if (rester) bas = `<button class="plein" data-act="reinitialiser" data-k="re">${icone('retour')}Réinitialiser</button>`;
+    else if (conclu) bas = `<p class="issue oui">${o.fin.j === moi || o.fin.avec === moi ? 'Échange conclu !' : `${nom(o.fin.j)} échange avec ${nom(o.fin.avec)}`}</p>`;
+    else bas = `<p class="issue non">${o.fin.t === 'offreRefusee' ? 'Personne n’accepte' : 'Offre retirée'}</p>`;
   } else if (mienne) {
-    bas = '<div class="duo"><button class="refuser" data-act="annulerOffre" data-k="ann">Retirer mon offre</button></div>';
-  } else if (!o.cibles.includes(moi)) {
-    bas = '<p class="issue">Cette offre ne te concerne pas.</p>';
-  } else if (o.reponses[moi] !== undefined) {
-    bas = `<p class="issue">${o.reponses[moi] ? `${nom(o.j)} choisit avec qui échanger…` : 'Les autres joueurs répondent…'}</p>`;
-  } else if (!offrePossible(v, moi)) {
-    const manque = Object.fromEntries(RESSOURCES.map((r) => [r, Math.max(0, (o.recoit[r] || 0) - v.joueurs[moi].ressources[r])]));
-    bas = `<div class="impossible"><p>Tu ne peux pas accepter : il te manque ${lot(manque)}</p><button class="refuser" data-act="repondre" data-val="0" data-k="non">Passer</button>
-      <span class="jauge"><i style="animation-duration:${LECTURE_OFFRE * facteur}ms;animation-delay:-${Math.round(attenteOffre)}ms"></i></span></div>`;
-  } else {
-    bas = `<div class="duo"><button class="refuser" data-act="repondre" data-val="0" data-k="non">Refuser</button>
-      <button class="accepter" data-act="repondre" data-val="1" data-k="oui">Accepter</button></div>`;
+    bas = `<button class="refuser" data-act="annulerOffre" data-k="ann">${icone('croix')}Retirer</button>`;
+  } else if (enCours && !offrePossible(v, moi)) {
+    bas = `<button class="refuser" data-act="repondre" data-val="0" data-k="non">Passer</button>
+      <span class="jauge"><i style="animation-duration:${LECTURE_OFFRE * facteur}ms;animation-delay:-${Math.round(attenteOffre)}ms"></i></span>`;
+  } else if (enCours) {
+    bas = `<div class="duo"><button class="refuser" data-act="repondre" data-val="0" data-k="non" title="Refuser (touche N)" aria-label="Refuser">${icone('croix')}</button>
+      <button class="accepter" data-act="repondre" data-val="1" data-k="oui" title="Accepter (touche O)" aria-label="Accepter">${icone('fin')}</button></div>`;
   }
-  return `<h3>${mienne ? 'Ton offre à toute la table' : `<span>${nom(o.j)} propose un échange à tous</span>`}${rester ? fermer : ''}</h3>
-    <div class="troc"><div><small>Tu donnes</small>${grosLot(jeDonne)}</div>${icone('echange')}<div><small>Tu reçois</small>${grosLot(jeRecois)}</div></div>
-    <ul class="avis">${avis}</ul>${bas}`;
+  return `<h3>${mienne ? 'Ton offre' : `<span>${nom(o.j)} propose</span>`}${rester ? fermer : ''}</h3>
+    <div class="rangs">${lignes}</div><div class="suite">${avis ? `<ul class="avis">${avis}</ul>` : ''}${bas}</div>`;
 }
 
 // Détail d'un joueur, sur petit écran : ses pièces en réserve et ses compteurs en toutes lettres.
@@ -3911,7 +3956,7 @@ function ficheJoueur(v, j, moi) {
     ${ligne('chevalier', `${p.chevaliers} chevaliers joués${v.armee === j ? ', <b>Armée la plus puissante</b>' : ''}`)}${ligne('routes', `route continue de ${p.longueur}${v.routeLongue === j ? ', <b>Route la plus longue</b>' : ''}`)}</ul>`;
 }
 
-// Contenu de la feuille qui monte du bas de l'écran, ou '' s'il n'y a rien à afficher.
+// Contenu de la fenêtre, ou '' s'il n'y a rien à afficher.
 function feuille(v, meta, ui, scene) {
   const moi = meta.humain;
   const p = v.joueurs[moi];
@@ -3922,12 +3967,13 @@ function feuille(v, meta, ui, scene) {
   if (v.phase === 'defausse' && attendu) {
     const n = v.defausses[moi];
     const choisi = taille(ui.lot);
-    return `<h3>Défausse ${n} cartes</h3><p>Tu as plus de 7 cartes : la moitié retourne à la banque.</p>
-      <div class="rangee">${RESSOURCES.map((r) => cellule('ajuster', r, ui.lot[r] || 0, choisi >= n ? ui.lot[r] || 0 : p.ressources[r], 'à défausser')).join('')}</div>
-      <div class="duo"><button class="plein" data-act="defausser" data-k="ok" ${choisi === n ? '' : 'disabled'}>Défausser ${choisi} / ${n}</button></div>`;
+    return `<h3>Défausse ${n} cartes</h3>
+      <div class="rangs">${RESSOURCES.map((r) => rang(r, -(ui.lot[r] || 0), {
+    haut: { act: 'ajuster', val: `${r}:1`, inactif: choisi >= n || (ui.lot[r] || 0) >= p.ressources[r] }, bas: { act: 'ajuster', val: `${r}:-1`, neutre: true, inactif: !ui.lot[r] } })).join('')}</div>
+      <div class="suite"><button class="plein" data-act="defausser" data-k="ok" ${choisi === n ? '' : 'disabled'}>Défausser ${choisi} / ${n}</button></div>`;
   }
   if (v.phase === 'vol' && attendu) {
-    return `<h3>À qui voles-tu une carte ?</h3><div class="choix">${v.victimes.map((k) =>
+    return `<h3>Voler une carte à…</h3><div class="choix">${v.victimes.map((k) =>
       `<button data-act="voler" data-val="${k}" data-k="v${k}">${nomJoueur(v, k, moi)}<small>${v.joueurs[k].nbCartes} carte${v.joueurs[k].nbCartes > 1 ? 's' : ''} · ${L.pointsPublics(v, k)} pts</small></button>`).join('')}</div>`;
   }
   if (ui.joueur !== null) return ficheJoueur(v, ui.joueur, moi);
@@ -3939,24 +3985,26 @@ function feuille(v, meta, ui, scene) {
     const pret = taille(donne) > 0 && taille(recoit) > 0;
     const banqueOk = lotsPourBanque(v, moi, donne, recoit) !== null;
     return `<h3>Échanger ${fermer}</h3>
-      <div class="etage"><b>Tu donnes</b><div class="rangee">${RESSOURCES.map((r) => cellule('donner', r, donne[r] || 0, recoit[r] ? 0 : p.ressources[r], 'à donner', `banque <em class="${taux[r] < 4 ? 'port' : ''}">${taux[r]}:1</em>`)).join('')}</div></div>
-      <div class="etage"><b>Tu reçois</b><div class="rangee">${RESSOURCES.map((r) => cellule('recevoir', r, recoit[r] || 0, donne[r] ? 0 : 19, 'à recevoir')).join('')}</div></div>
-      <div class="duo"><button class="plein second" data-act="versBanque" data-k="bq" ${banqueOk ? '' : 'disabled'}>Échanger avec la banque</button>
-      <button class="plein" data-act="versJoueurs" data-k="jr" ${pret ? '' : 'disabled'}>Proposer à toute la table</button></div>`;
+      <div class="rangs">${RESSOURCES.map((r) => rang(r, (recoit[r] || 0) - (donne[r] || 0), {
+    haut: { act: 'donner', inactif: !recoit[r] && (donne[r] || 0) >= p.ressources[r] }, bas: { act: 'recevoir', inactif: !donne[r] && (recoit[r] || 0) >= 19 },
+    note: donne[r] ? `banque ${taux[r]}:1` : '' })).join('')}</div>
+      <div class="suite duo"><button class="plein second" data-act="versBanque" data-k="bq" ${banqueOk ? '' : 'disabled'} title="Échanger avec la banque">${icone('banque')}Banque</button>
+      <button class="plein" data-act="versJoueurs" data-k="jr" ${pret ? '' : 'disabled'} title="Proposer à toute la table">${icone('joueurs')}Joueurs</button></div>`;
   }
   if (ui.dev && p.dev.some((c) => c.type === ui.dev)) {
     const t = ui.dev;
     const refus = L.refusDev(v, moi, t);
     let choix = '';
     if (refus === null && t === 'monopole') {
-      choix = `<div class="ressources">${RESSOURCES.map((r) => `<button data-act="monopole" data-val="${r}" data-k="m${r}">${jetonRessource(r)}${nomRessource(r)}</button>`).join('')}</div>`;
+      choix = `<div class="ressources">${RESSOURCES.map((r) => `<button data-act="monopole" data-val="${r}" data-k="m${r}" style="--f:${COULEURS_RESSOURCES[r].fond}" title="${nomRessource(r)}" aria-label="${nomRessource(r)}">${icone(r)}</button>`).join('')}</div>`;
     } else if (refus === null && t === 'innovation') {
       const requis = Math.min(2, taille(v.banque));
       const n = taille(ui.lot);
-      choix = `<div class="rangee">${RESSOURCES.map((r) => cellule('ajuster', r, ui.lot[r] || 0, n >= requis ? ui.lot[r] || 0 : v.banque[r], 'à prendre', v.banque[r] === 0 ? 'épuisé' : '')).join('')}</div>
-        <div class="duo"><button class="plein" data-act="innovation" data-k="ok" ${n === requis ? '' : 'disabled'}>Prendre ${n} / ${requis}</button></div>`;
+      choix = `<div class="rangs">${RESSOURCES.map((r) => rang(r, ui.lot[r] || 0, {
+        haut: { act: 'ajuster', val: `${r}:-1`, neutre: true, inactif: !ui.lot[r] }, bas: { act: 'ajuster', val: `${r}:1`, inactif: n >= requis || (ui.lot[r] || 0) >= v.banque[r] } })).join('')}</div>
+        <div class="suite"><button class="plein" data-act="innovation" data-k="ok" ${n === requis ? '' : 'disabled'}>Prendre ${n} / ${requis}</button></div>`;
     } else if (refus === null) {
-      choix = `<div class="duo"><button class="plein" data-act="${t === 'routes' ? 'jouerRoutes' : 'jouerChevalier'}" data-k="ok">Jouer cette carte</button></div>`;
+      choix = `<div class="suite"><button class="plein" data-act="${t === 'routes' ? 'jouerRoutes' : 'jouerChevalier'}" data-k="ok">Jouer cette carte</button></div>`;
     }
     return `<h3>${CARTES[t].nom} ${fermer}</h3><p>${CARTES[t].texte}</p>${choix || `<p class="refus">${refus}</p>`}`;
   }
@@ -4001,6 +4049,7 @@ const { grapheDes, grapheBlocages } = __m["ui/graphes.js"];
 const { VITESSES } = __m["ui/temps.js"];
 const { dessinTuile, dessinJeton } = __m["ui/tuiles.js"];
 const { conseilInstallation } = __m["ui/installation.js"];
+const { carteCouts } = __m["ui/accessoires.js"];
 
 const NOMS_BOTS = ['Maëlle', 'Gaspard', 'Oriane'];
 
@@ -4044,6 +4093,9 @@ function accueil(r, reprise) {
   </form>`;
 }
 
+// La carte des coûts, en grand. Un clic n'importe où la repose sur la table.
+const couts = () => `<form method="dialog" class="loupe"><button aria-label="Fermer la carte des coûts"><svg viewBox="-82 -96 168 196" aria-hidden="true">${carteCouts()}</svg></button></form>`;
+
 const aide = () => `<form method="dialog" class="fiche large"><h2>Aide-mémoire</h2>
   <h3>Un tour</h3><ol><li>Lance les dés : les tuiles du numéro produisent pour les colonies (1) et les villes (2) voisines.</li>
   <li>Échange et construis dans l’ordre de ton choix.</li><li>Termine ton tour.</li></ol>
@@ -4058,7 +4110,7 @@ const aide = () => `<form method="dialog" class="fiche large"><h2>Aide-mémoire<
   ['3', 'vue 3D'], ['+ / −', 'zoom (ou la molette)'], ['0', 'recentrer'], ['F', 'suivre les constructions'], ['M', 'couper le son'], ['H', 'cette aide']]
     .map(([t, x]) => `<span><kbd>${t}</kbd>${x}</span>`).join('')}</div>
   <h3>Échanges avec la banque</h3><p>4 cartes identiques contre 1, 3 avec un port 3:1, 2 pour la ressource d’un port 2:1.</p>
-  <h3>Construire</h3><p>Pendant ton tour, les emplacements possibles apparaissent sur le plateau. Un premier clic fait flotter la pièce, un second au même endroit la pose. Clique ailleurs, ou Échap, pour annuler. Le menu « Construire » rappelle les coûts.</p>
+  <h3>Construire</h3><p>Pendant ton tour, les emplacements possibles apparaissent sur le plateau. Un premier clic fait flotter la pièce, un second au même endroit la pose. Clique ailleurs, ou Échap, pour annuler. La carte posée près du plateau rappelle les coûts : clique dessus pour l’agrandir.</p>
   <div class="duo"><button class="plein">Fermer</button></div></form>`;
 
 function fin(e, moi) {
@@ -4080,7 +4132,7 @@ function fin(e, moi) {
     <div class="duo"><button class="plein" value="nouvelle">Nouvelle partie</button><button class="discret" value="voir">Voir le plateau</button></div></form>`;
 }
 
-return { NOMS_BOTS, optionsVitesse, bascules, accueil, aide, fin };
+return { NOMS_BOTS, optionsVitesse, bascules, accueil, couts, aide, fin };
 })();
 __m["ui/scenes.js"] = (() => {
 // Animations : lancer de dés, cartes qui volent. Chaque scène est une promesse que le
@@ -4168,7 +4220,7 @@ function envolee(trajets, f) {
 // Point d'arrivée des cartes d'un joueur : sa main en bas pour l'humain, son panneau pour les autres.
 function positionJoueur(j, humain, ressource) {
   const el = (j === humain && ressource && document.querySelector(`#main [data-r="${ressource}"]`))
-    || document.querySelector(`.siege[data-j="${j}"] .en-main`);
+    || document.querySelector(`.siege[data-j="${j}"] .en-main`) || document.querySelector(`.siege[data-j="${j}"] .entete`);
   return centre(el);
 }
 
@@ -4414,7 +4466,8 @@ const reglages = {
   vue3d: false, focus: true, musique: true, effets: true,
   ...chargerReglages(),
 };
-reglages.plis = { stats: true, journal: false, reserves: {}, ...reglages.plis, batir: true }; // plié = true
+// stats et journal : plié = true. infos (téléphone) et pieces (ordinateur) : ouvert = true.
+reglages.plis = { stats: true, journal: false, infos: false, pieces: {}, ...reglages.plis };
 
 let partie = null; // { etat, meta }
 let etatVu = null;
@@ -4478,6 +4531,8 @@ function rendre() {
   const { plis } = reglages;
   document.documentElement.style.setProperty('--moi', COULEURS_JOUEURS[v.joueurs[HUMAIN].couleur].base);
   plateau.maj(v, ciblesPour(v), ui.fantome);
+  $('joueurs').dataset.n = v.joueurs.length;
+  $('joueurs').classList.toggle('deplie', PETIT.matches ? plis.infos : v.joueurs.some((p) => plis.pieces[p.id]));
   maj($('joueurs'), P.joueurs(v, meta, { desVus, plis, compact: PETIT.matches }));
   maj($('outils'), P.outils(reglages));
   maj($('tour'), P.tour(v));
@@ -4486,7 +4541,7 @@ function rendre() {
   maj($('penurie'), penurie);
   maj($('main'), P.main(v, HUMAIN));
   maj($('cartes'), P.cartesDev(v, HUMAIN, ui.dev));
-  maj($('actions'), P.actions(v, HUMAIN, ui.mode, occupe, !plis.batir));
+  maj($('actions'), P.actions(v, HUMAIN, ui.mode, occupe));
   maj($('consigne'), P.consigne(v, meta, { ...ui, occupe, compact: PETIT.matches }));
   $('consigne').classList.toggle('a-toi', !occupe && L.joueursAttendus(v).includes(HUMAIN));
   $('jeu').classList.toggle('occupe', occupe);
@@ -4501,7 +4556,6 @@ function rendre() {
     $(`volet-${nom}`).classList.toggle('plie', plis[nom]);
     $(`volet-${nom}`).querySelector('.tete').setAttribute('aria-expanded', String(!plis[nom]));
   }
-  $('plier-tout').setAttribute('aria-expanded', String(v.joueurs.some((p) => p.id !== HUMAIN && !plis.reserves[p.id])));
   if (!plis.stats) maj($('stats'), P.stats(v, HUMAIN));
   if (!plis.journal) maj($('journal'), P.journal(v, HUMAIN));
 }
@@ -4534,7 +4588,7 @@ const taireAppel = () => { clearTimeout(finAppel); $('appel').classList.remove('
 const estMonTour = (e) => e.phase !== 'fin' && e.actif === HUMAIN;
 function annoncerMonTour(e) {
   if (e.phase === 'placementColonie') appeler('C’est à votre tour', e.placement.index < e.joueurs.length ? 'Première colonie à placer' : 'Deuxième colonie à placer');
-  else appeler('C’est à votre tour', PETIT.matches ? 'Touche « Lancer les dés »' : '<kbd>Espace</kbd> pour lancer les dés');
+  else appeler('C’est à votre tour', PETIT.matches ? 'Lance les dés' : '<kbd>Espace</kbd> pour lancer les dés');
 }
 
 // ---------------------------------------------------------------- mise en scène
@@ -4815,7 +4869,6 @@ const COMMANDES = {
     if (occupe) return;
     const refus = P.empechement(vue(partie.etat, HUMAIN), HUMAIN, o);
     if (refus) { annoncer(refus, 'erreur'); return; }
-    reglages.plis.batir = true;
     if (o === 'developpement') { agir('acheterDev'); return; }
     ui = { ...uiVide(), mode: ui.mode === o ? null : o };
     rendre();
@@ -4830,8 +4883,9 @@ const COMMANDES = {
   fermer() { ui = uiVide(); rendre(); },
   ouvrirDev(t) { ui = { ...uiVide(), dev: ui.dev === t ? null : t }; rendre(); },
   ajuster: (val) => ajuster('lot', val),
-  donner: (val) => ajuster('donne', val),
-  recevoir: (val) => ajuster('recoit', val),
+  // Une flèche annule d'abord l'autre : on ne donne et ne reçoit jamais la même ressource.
+  donner(r) { if (ui.recoit[r]) ajuster('recoit', `${r}:-1`); else ajuster('donne', `${r}:1`); },
+  recevoir(r) { if (ui.donne[r]) ajuster('donne', `${r}:-1`); else ajuster('recoit', `${r}:1`); },
   defausser: () => agir('defausser', { cartes: ui.lot }),
   voler: (k) => agir('voler', { cible: Number(k) }),
   repondre: (x) => agir('repondreEchange', { accepte: x === '1' }),
@@ -4848,13 +4902,9 @@ const COMMANDES = {
   monopole: (r) => agir('jouerMonopole', { ressource: r }),
   innovation: () => agir('jouerInnovation', { ressources: Object.entries(ui.lot).flatMap(([r, n]) => Array(n).fill(r)) }),
   plier(nom) { reglages.plis[nom] = !reglages.plis[nom]; memoriser(); },
-  plierReserve(j) { reglages.plis.reserves[j] = !reglages.plis.reserves[j]; memoriser(); },
-  plierReserves() {
-    const autres = etatVu.joueurs.map((p) => p.id).filter((j) => j !== HUMAIN);
-    const replier = autres.some((j) => !reglages.plis.reserves[j]);
-    for (const j of autres) reglages.plis.reserves[j] = replier;
-    memoriser();
-  },
+  pieces(j) { reglages.plis.pieces[j] = !reglages.plis.pieces[j]; memoriser(); },
+  infosJoueurs() { reglages.plis.infos = !reglages.plis.infos; memoriser(); },
+  couts: () => ouvrir(D.couts()),
   musique: () => basculer('musique'),
   effets: () => basculer('effets'),
   focus() { basculer('focus'); annoncer(reglages.focus ? 'La vue suivra les constructions des autres joueurs.' : 'La vue ne bouge plus toute seule.'); },
@@ -4897,7 +4947,7 @@ function couperSon() { // coupe tout, ou remet tout
 const RACCOURCIS = {
   ' ': () => { if (ui.fantome) surPlateau('valider'); else cliquer('#actions [data-act="lancer"]'); },
   enter: () => { if (ui.fantome) surPlateau('valider'); },
-  escape() { if (ui.fantome) annulerFantome(); else if (ui.mode || ui.panneau || ui.dev || ui.joueur !== null) COMMANDES.fermer(); else if (!reglages.plis.batir) COMMANDES.plier('batir'); else $('jeu').classList.remove('tiroir'); },
+  escape() { if (ui.fantome) annulerFantome(); else if (ui.mode || ui.panneau || ui.dev || ui.joueur !== null) COMMANDES.fermer(); else $('jeu').classList.remove('tiroir'); },
   t: () => cliquer('#actions [data-act="finTour"]'),
   r: () => COMMANDES.batir('route'), c: () => COMMANDES.batir('colonie'), v: () => COMMANDES.batir('ville'), d: () => COMMANDES.batir('developpement'),
   e: () => COMMANDES.echanger(),

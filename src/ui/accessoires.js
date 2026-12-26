@@ -1,6 +1,7 @@
 // Objets posés sur la table autour du plateau, dans les deux vues. La pioche baisse au fil des
 // achats et les dés montrent le dernier lancer ; le reste est décoratif.
-import { traceIcone } from './icones.js';
+import { traceIcone, COULEURS_RESSOURCES } from './icones.js';
+import { RESSOURCES, COUTS } from '../moteur/constantes.js';
 import { de3d, carteTable, boussole, PENTE } from './relief.js';
 
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -33,25 +34,53 @@ const chope3d = `<ellipse cx="9" cy="24" rx="40" ry="20" fill="#000" opacity=".3
 
 // ---------------------------------------------------------------- disposition
 
+// Où poser chaque objet : [x, y, taille]. Sur un téléphone debout, il y a de la place au-dessus et au-dessous
+// du plateau ; couché, à droite. Sinon, tout se range dans les angles.
 const LIEUX = {
-  plat: { cartes: [-474, -404], boussole: [476, -408], etoile: [-552, -262], monnaie: [540, -262], rouleau: [-540, 258], chope: [532, 262], pioche: [-478, 404], des: [474, 404] },
-  relief: { cartes: [-478, -368], boussole: [482, -372], etoile: [-556, -238], monnaie: [548, -240], rouleau: [-552, 232], chope: [548, 226], pioche: [-486, 380], des: [478, 376] },
+  plat: { couts: [-476, 414], boussole: [476, -408], etoile: [-552, -262], monnaie: [540, -262], rouleau: [-540, 258], chope: [532, 262], pioche: [-474, -404], des: [474, 404] },
+  relief: { couts: [-486, 388], boussole: [482, -372], etoile: [-556, -238], monnaie: [548, -240], rouleau: [-552, 232], chope: [548, 226], pioche: [-478, -368], des: [478, 376] },
 };
-const en = ([x, y], contenu, suite = '') => `<g transform="translate(${x} ${y}) ${suite}">${contenu}</g>`;
+const COUCHE = { couts: [775, 75, 1.35], des: [660, -100] }; // les boutons occupent les angles du bas
+// Debout : x, puis de quel côté du plateau et à quelle taille.
+const DEBOUT = { pioche: [-440, -1, 1.35], etoile: [-215, -0.97, 1.3], monnaie: [190, -1.01, 1.3], boussole: [430, -0.99, 1.3], couts: [-415, 1, 1.42], rouleau: [-120, 0.98, 1.3], chope: [165, 0.99, 1.25], des: [425, 0.98, 1.3] };
+// demi : demi-hauteur visible autour du centre du plateau. couche : téléphone tenu à l'horizontale.
+// Renvoie la place de chaque objet, et s'ils débordent au-dessus et au-dessous du plateau.
+export function lieux(vue3d, demi, couche) {
+  const angles = LIEUX[vue3d ? 'relief' : 'plat'];
+  const bord = vue3d ? 490 : 500;
+  const bande = demi - bord; // bois visible entre le plateau et les commandes
+  if (couche) return { places: { ...angles, ...COUCHE }, haut: false };
+  if (bande < 185) return { places: angles, haut: false };
+  const milieu = bord + Math.min(bande / 2, 150);
+  const k = Math.min(1, (bande - 12) / (vue3d ? 240 : 266));
+  const places = Object.fromEntries(Object.entries(DEBOUT).map(([nom, [x, part, taille]]) =>
+    [nom, [x, Math.round(milieu * part * (vue3d && part > 0 ? 0.965 : 1)), Number((taille * k).toFixed(2))]])); // la perspective agrandit ce qui est près
+  return { places, haut: true };
+}
+export const pose = ([x, y, taille = 1], suite = '') => `translate(${x} ${y}) scale(${taille}) ${suite}`;
+const en = (lieu, contenu, suite = '') => `<g transform="${pose(lieu, suite)}">${contenu}</g>`;
 
-export function accessoiresFixes(vue3d) {
-  const l = LIEUX[vue3d ? 'relief' : 'plat'];
+export function accessoiresFixes(vue3d, l) {
   const aplati = vue3d ? `scale(1 ${PENTE})` : '';
-  const eventail = [['bois', '#2f6d46', -0.5, -30, 10], ['cereales', '#d39a1e', -0.12, -4, -2], ['terre', '#b5512c', 0.3, 26, 8]].map(([r, c, a, x, y]) => (vue3d
-    ? `<g transform="translate(${x} ${y})">${carteTable(c, a, traceIcone(r))}</g>` : carteDessus(c, a, traceIcone(r), x, y))).join('');
   const rose = vue3d ? boussole : `<circle cx="6" cy="9" r="49" fill="#000" opacity=".33"/><g transform="scale(1 1.390)">${boussole.slice(boussole.indexOf('<ellipse rx="46"'))}</g>`;
-  return `${en(l.cartes, eventail)}${en(l.boussole, rose)}${en(l.etoile, etoileMer, aplati)}${en(l.monnaie, monnaie(vue3d ? PENTE : 1, vue3d))}
+  return `${en(l.boussole, rose)}${en(l.etoile, etoileMer, aplati)}${en(l.monnaie, monnaie(vue3d ? PENTE : 1, vue3d))}
     ${en(l.rouleau, `<g transform="rotate(${vue3d ? 50 : 60})">${carteRoulee}</g>`, aplati)}${en(l.chope, vue3d ? chope3d : chope2d)}`;
 }
-// Ceux qui changent pendant la partie, à part du décor figé.
+// Pense-bête : ce que coûte chaque construction, en symboles. Le même dessin sert sur la table et en grand.
+export function carteCouts() {
+  const lignes = [['route', 'route'], ['colonie', 'colonie'], ['ville', 'ville'], ['carte', 'developpement']].map(([ico, objet], i) => {
+    const y = -65 + i * 43.500;
+    const prix = RESSOURCES.flatMap((r) => Array(COUTS[objet][r] || 0).fill(r)).map((r, k) => `<g transform="translate(${-33 + k * 20} ${y - 9.500})">
+      <rect width="19" height="19" rx="5" fill="${COULEURS_RESSOURCES[r].fond}"/><g transform="translate(2.300 2.300) scale(.3)" fill="#fff9e8" style="--trait:${COULEURS_RESSOURCES[r].fond}">${traceIcone(r)}</g></g>`).join('');
+    return `${i ? `<path d="M-68 ${y - 21.500}H68" stroke="#d8c194" stroke-width="1.400"/>` : ''}<g transform="translate(-67 ${y - 14}) scale(.58)" fill="#4a3524">${traceIcone(ico)}</g>${prix}`;
+  }).join('');
+  return `<rect x="-74" y="-86" width="156" height="184" rx="11" fill="#000" opacity=".3"/><rect x="-79" y="-93" width="158" height="186" rx="11" fill="#fbf3de" stroke="#a5834b" stroke-width="2"/>${lignes}`;
+}
+
+// Ceux qui changent pendant la partie, ou qui se touchent : à part du décor figé.
 export function accessoiresMobiles(vue3d) {
-  const l = LIEUX[vue3d ? 'relief' : 'plat'];
-  return `<g data-c="pioche" transform="translate(${l.pioche})"></g><g data-c="desTable" transform="translate(${l.des})"></g>`;
+  return `<g data-c="pioche"></g><g data-c="desTable"></g>
+    <g data-c="couts"><g class="carte-couts" data-act="couts" role="button" tabindex="0" aria-label="Agrandir la carte des coûts" transform="${vue3d ? `scale(1 ${PENTE})` : ''} rotate(-7)">${carteCouts()}</g></g>`;
 }
 
 export function dessinPioche(n, vue3d) {

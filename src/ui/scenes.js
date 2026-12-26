@@ -83,6 +83,6 @@ export function envolee(trajets, f) {
 // Point d'arrivée des cartes d'un joueur : sa main en bas pour l'humain, son panneau pour les autres.
 export function positionJoueur(j, humain, ressource) {
   const el = (j === humain && ressource && document.querySelector(`#main [data-r="${ressource}"]`))
-    || document.querySelector(`.siege[data-j="${j}"] .en-main`);
+    || document.querySelector(`.siege[data-j="${j}"] .en-main`) || document.querySelector(`.siege[data-j="${j}"] .entete`);
   return centre(el);
 }
