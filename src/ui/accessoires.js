@@ -40,25 +40,39 @@ const LIEUX = {
   plat: { couts: [-476, 414], boussole: [476, -408], etoile: [-552, -262], monnaie: [540, -262], rouleau: [-540, 258], chope: [532, 262], pioche: [-474, -404], des: [474, 404] },
   relief: { couts: [-486, 388], boussole: [482, -372], etoile: [-556, -238], monnaie: [548, -240], rouleau: [-552, 232], chope: [548, 226], pioche: [-478, -368], des: [478, 376] },
 };
-const COUCHE = { couts: [775, 75, 1.35], des: [660, -100] }; // les boutons occupent les angles du bas
+const COUCHE = { couts: [775, 75, 1.35], des: [660, -100], etoile: [-525, -238], monnaie: [517, -240], chope: null }; // les boutons occupent les angles du bas
+// Grande île, téléphone couché : les joueurs prennent le haut, tout remonte un peu entre le menu et les boutons.
+const COUCHE_GRANDE = { couts: [1012, -40, 1.62], des: [800, -235, 1.2], etoile: [-690, -300, 1.3], monnaie: [675, -320, 1.3], chope: null };
 // Debout : x, puis de quel côté du plateau et à quelle taille.
 const DEBOUT = { pioche: [-440, -1, 1.35], etoile: [-215, -0.97, 1.3], monnaie: [190, -1.01, 1.3], boussole: [430, -0.99, 1.3], couts: [-415, 1, 1.42], rouleau: [-120, 0.98, 1.3], chope: [165, 0.99, 1.25], des: [425, 0.98, 1.3] };
 // demi : demi-hauteur visible autour du centre du plateau. couche : téléphone tenu à l'horizontale.
 // Renvoie la place de chaque objet, et s'ils débordent au-dessus et au-dessous du plateau.
-export function lieux(vue3d, demi, couche) {
-  const angles = LIEUX[vue3d ? 'relief' : 'plat'];
-  const bord = vue3d ? 490 : 500;
+// grand : de combien le cadre dépasse celui de l'île de base (voir agrandir). Les objets s'écartent d'autant.
+export function lieux(vue3d, demi, couche, grand) {
+  const { plus, large, haut } = grand;
+  const K = vue3d ? PENTE : 1;
+  const f = 1 + large / 600; // l'île paraît plus petite d'autant : les objets grossissent pour rester lisibles
+  // Même distance au pan incliné du cadre que sur l'île de base, un peu plus haut ou un peu plus bas.
+  const pan = (y, recul) => (480 + recul - Math.abs(y) / K / 2) / Math.cos(Math.PI / 6);
+  const ecarter = ([x, y, taille = 1]) => {
+    const y2 = y * (1 + (0.78 * haut) / 388);
+    return [Math.round(x + Math.sign(x) * (pan(y2, plus.pan) - pan(y, 0))), Math.round(y2), Number((taille * f).toFixed(2))];
+  };
+  const angles = Object.fromEntries(Object.entries(LIEUX[vue3d ? 'relief' : 'plat']).map(([nom, l]) => [nom, haut ? ecarter(l) : l]));
+  const bord = (vue3d ? 490 : 500) + haut;
   const bande = demi - bord; // bois visible entre le plateau et les commandes
-  if (couche) return { places: { ...angles, ...COUCHE }, haut: false };
-  if (bande < 185) return { places: angles, haut: false };
-  const milieu = bord + Math.min(bande / 2, 150);
-  const k = Math.min(1, (bande - 12) / (vue3d ? 240 : 266));
+  if (couche) {
+    return { places: { ...angles, ...(haut ? COUCHE_GRANDE : COUCHE) }, haut: false };
+  }
+  if (bande < 185 * f) return { places: angles, haut: false };
+  const milieu = bord + Math.min(bande / 2, 150 * f);
+  const k = Math.min(1, (bande - 12) / ((vue3d ? 240 : 266) * f));
   const places = Object.fromEntries(Object.entries(DEBOUT).map(([nom, [x, part, taille]]) =>
-    [nom, [x, Math.round(milieu * part * (vue3d && part > 0 ? 0.965 : 1)), Number((taille * k).toFixed(2))]])); // la perspective agrandit ce qui est près
+    [nom, [Math.round(x * f), Math.round(milieu * part * (vue3d && part > 0 ? 0.965 : 1)), Number((taille * f * k).toFixed(2))]])); // la perspective agrandit ce qui est près
   return { places, haut: true };
 }
 export const pose = ([x, y, taille = 1], suite = '') => `translate(${x} ${y}) scale(${taille}) ${suite}`;
-const en = (lieu, contenu, suite = '') => `<g transform="${pose(lieu, suite)}">${contenu}</g>`;
+const en = (lieu, contenu, suite = '') => (lieu ? `<g transform="${pose(lieu, suite)}">${contenu}</g>` : '');
 
 export function accessoiresFixes(vue3d, l) {
   const aplati = vue3d ? `scale(1 ${PENTE})` : '';

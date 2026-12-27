@@ -132,13 +132,26 @@ export const boussole = `<ellipse cx="6" cy="11" rx="50" ry="37" fill="#000" opa
 
 // ---------------------------------------------------------------- bord du plateau
 
-// Contour d'un hexagone aux coins adoucis, avec de légères ondulations de courbe de niveau.
-function contour(rayon, ondulation, phase) {
+const COS30 = Math.cos(Math.PI / 6);
+// Le cadre est un hexagone couché. Sur la grande île, ses pans inclinés reculent de plus.pan et ses bords
+// du haut et du bas de plus.haut ; pour l'île de base, tout est à zéro et l'hexagone est régulier.
+export const PLUS_ZERO = { pan: 0, haut: 0 };
+export function coinsCadre(rayon, plus = PLUS_ZERO) {
+  const [pan, haut] = [rayon * COS30 + plus.pan, rayon * COS30 + plus.haut];
+  const [cote, coin] = [pan / COS30, (pan - haut / 2) / COS30];
+  return [[cote, 0], [coin, haut], [-coin, haut], [-cote, 0], [-coin, -haut], [coin, -haut]];
+}
+
+// Contour du cadre aux coins adoucis, avec de légères ondulations de courbe de niveau.
+function contour(rayon, ondulation, phase, plus) {
   const n = 180;
+  const coins = coinsCadre(rayon, plus).map(([x, y]) => [Math.atan2(y, x), Math.hypot(x, y)]);
+  const pans = [30, 90, 150, 210, 270, 330].map((d) => [(d * Math.PI) / 180, rayon * COS30 + (d % 180 === 90 ? plus.haut : plus.pan)]);
   return Array.from({ length: n }, (_, i) => {
     const a = (Math.PI * 2 * i) / n;
-    const dansPan = ((a % (Math.PI / 3)) + Math.PI / 3) % (Math.PI / 3) - Math.PI / 6;
-    const r = Math.min((rayon * Math.cos(Math.PI / 6)) / Math.cos(dansPan), rayon * 0.975)
+    const droit = Math.min(...pans.map(([p, d]) => (Math.cos(a - p) > 0.1 ? d / Math.cos(a - p) : Infinity)));
+    const coinProche = coins.reduce((m, c) => (Math.cos(a - c[0]) > Math.cos(a - m[0]) ? c : m));
+    const r = Math.min(droit, coinProche[1] * 0.975)
       + ondulation * (0.5 * Math.sin(5 * a + phase) + 0.32 * Math.sin(11 * a + phase * 2.3) + 0.18 * Math.sin(23 * a + phase * 4));
     return [r * Math.cos(a), r * Math.sin(a) * PENTE];
   });
@@ -147,13 +160,13 @@ function contour(rayon, ondulation, phase) {
 // un peu plus que celle du dessus, et l'ensemble reste à moins d'un centimètre du plateau.
 const COUCHES = [[574, 1.5, '#d8b27a'], [584, 3.5, '#c0935a'], [595, 5, '#a97a45'], [607, 6, '#8f6236']];
 const MARCHE = 5;
-export function gradins() {
+export function gradins(plus = PLUS_ZERO) {
   const trace = (pts, dy) => `M${pts.map(([x, y]) => `${f1(x)} ${f1(y + dy)}`).join('L')}Z`;
   const bas = COUCHES.length * MARCHE;
-  const ombrePortee = `<path d="${trace(contour(612, 6, 3.1), bas + 12)}" fill="#000" opacity=".5" filter="url(#flou)"/>`;
+  const ombrePortee = `<path d="${trace(contour(612, 6, 3.1, plus), bas + 12)}" fill="#000" opacity=".5" filter="url(#flou)"/>`;
   return ombrePortee + [...COUCHES].reverse().map(([r, o, c], i) => {
     const rang = COUCHES.length - 1 - i;
-    const pts = contour(r, o, 0.9 + rang * 1.7);
+    const pts = contour(r, o, 0.9 + rang * 1.7, plus);
     const dy = rang * MARCHE;
     return `<path d="${trace(pts, dy + MARCHE)}" fill="${nuance(c, 0.55)}"/><path d="${trace(pts, dy + MARCHE * 0.5)}" fill="${nuance(c, 0.7)}"/>
       <path d="${trace(pts, dy)}" fill="${c}" stroke="${nuance(c, 1.28)}" stroke-width="1.400"/>`;

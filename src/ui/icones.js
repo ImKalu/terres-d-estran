@@ -1,29 +1,37 @@
 // Dessins vectoriels du jeu : ressources, cartes, pièces. Tout est tracé ici, aucune image externe.
 
+// fond : la face peinte. tranche : le côté de la pièce, dans l'ombre.
 export const COULEURS_RESSOURCES = {
-  bois: { fond: '#2f6d46', clair: '#5b9a6b', nom: 'Bois' },
-  terre: { fond: '#b5512c', clair: '#d98358', nom: 'Terre' },
-  betail: { fond: '#79a83c', clair: '#b5d77f', nom: 'Bétail' },
-  cereales: { fond: '#d39a1e', clair: '#f0c75a', nom: 'Céréales' },
-  minerais: { fond: '#5f6f85', clair: '#9aa9bc', nom: 'Minerais' },
+  bois: { fond: '#35784f', clair: '#5b9a6b', tranche: '#1e4a30', nom: 'Bois' },
+  terre: { fond: '#bd5630', clair: '#d98358', tranche: '#7a3318', nom: 'Terre' },
+  betail: { fond: '#6f9c33', clair: '#b5d77f', tranche: '#46661c', nom: 'Bétail' },
+  cereales: { fond: '#d99a1f', clair: '#f0c75a', tranche: '#8f620d', nom: 'Céréales' },
+  minerais: { fond: '#66778d', clair: '#9aa9bc', tranche: '#414d5e', nom: 'Minerais' },
 };
 
+// Teintures mates, accordées au bois. Leurs clartés sont étagées pour que deux joueurs d'une même table
+// ne se confondent jamais, y compris pour un œil daltonien. Les clés ne changent pas : les sauvegardes s'en servent.
 export const COULEURS_JOUEURS = {
-  carmin: { nom: 'Carmin', base: '#c0242f', clair: '#e9676d', fonce: '#6f0f17', texte: '#ffffff' },
-  bleu: { nom: 'Bleu', base: '#1f5cc0', clair: '#6ea0f0', fonce: '#0e3270', texte: '#ffffff' },
-  blanc: { nom: 'Blanc', base: '#f5f1e6', clair: '#ffffff', fonce: '#57503f', texte: '#2a211b' },
-  violet: { nom: 'Violet', base: '#7b3fae', clair: '#b184dc', fonce: '#431c66', texte: '#ffffff' },
-  noir: { nom: 'Noir', base: '#363a45', clair: '#7f8698', fonce: '#14161b', texte: '#ffffff' },
-  orange: { nom: 'Orange', base: '#e8730c', clair: '#ffb066', fonce: '#8a3f00', texte: '#231405' },
-  rose: { nom: 'Rose', base: '#dd4f94', clair: '#ff9cc8', fonce: '#7d1f4d', texte: '#ffffff' },
-  turquoise: { nom: 'Turquoise', base: '#0f9a98', clair: '#6fdcd6', fonce: '#075250', texte: '#ffffff' },
-  citron: { nom: 'Citron', base: '#e9dc1f', clair: '#fff89a', fonce: '#8a8000', texte: '#2a2500' },
+  carmin: { nom: 'Garance', base: '#a52f40', clair: '#cf6a72', fonce: '#5c1420', tranche: '#641826', texte: '#ffffff' },
+  bleu: { nom: 'Indigo', base: '#2b5687', clair: '#6f97bf', fonce: '#142c4a', tranche: '#16314f', texte: '#ffffff' },
+  blanc: { nom: 'Lin', base: '#f6ecd8', clair: '#fffaf0', fonce: '#6b5a3c', tranche: '#b9a47c', texte: '#3b200c' },
+  violet: { nom: 'Bruyère', base: '#b47e9f', clair: '#dbb3c9', fonce: '#633d53', tranche: '#72495f', texte: '#3b200c' },
+  noir: { nom: 'Charbon', base: '#352f2c', clair: '#7d736c', fonce: '#120f0d', tranche: '#15110f', texte: '#ffffff' },
+  orange: { nom: 'Cuivre', base: '#d17a30', clair: '#eeae74', fonce: '#74400f', tranche: '#83490f', texte: '#3b200c' },
+  rose: { nom: 'Églantine', base: '#dc9a9b', clair: '#f5c9c8', fonce: '#7d484b', tranche: '#94595b', texte: '#3b200c' },
+  turquoise: { nom: 'Vert-de-gris', base: '#4c9f97', clair: '#93cfc8', fonce: '#215650', tranche: '#28615b', texte: '#3b200c' },
+  citron: { nom: 'Genêt', base: '#e3ca58', clair: '#f7e9a4', fonce: '#7f6c1a', tranche: '#97801f', texte: '#3b200c' },
 };
 // Couleurs trop voisines pour se côtoyer sur le même plateau.
-const VOISINES = { carmin: ['rose', 'orange'], rose: ['carmin', 'violet'], violet: ['rose'], bleu: ['turquoise'], turquoise: ['bleu'], orange: ['carmin'], blanc: ['citron'], citron: ['blanc'], noir: [] };
-// Couleurs des bots : les plus distinctes possible de celle choisie par le joueur.
-export const couleursBots = (choisie) =>
-  ['bleu', 'blanc', 'violet', 'carmin', 'noir'].filter((c) => c !== choisie && !VOISINES[choisie].includes(c)).slice(0, 3);
+const VOISINES = { carmin: ['rose', 'orange'], rose: ['carmin', 'violet'], violet: ['rose'], bleu: ['turquoise'], turquoise: ['bleu', 'violet'], orange: ['carmin'], blanc: ['citron'], citron: ['blanc'], noir: [] };
+// Couleurs des bots : les plus distinctes possible de celle choisie par le joueur. À 5 ou 6 joueurs, les deux
+// mauves ne passent plus : on prend les teintes dont les écarts, mesurés, restent les plus grands entre elles toutes.
+export function couleursBots(choisie, n = 3) {
+  if (n <= 3) return ['bleu', 'blanc', 'violet', 'carmin', 'noir'].filter((c) => c !== choisie && !VOISINES[choisie].includes(c)).slice(0, 3);
+  const mauve = choisie === 'violet' || choisie === 'rose';
+  const liste = mauve ? ['bleu', 'blanc', 'carmin', 'noir', 'citron'] : ['bleu', 'blanc', 'carmin', 'turquoise', 'orange', 'noir'];
+  return liste.filter((c) => c !== choisie && !(choisie === 'citron' && c === 'blanc')).slice(0, n);
+}
 
 const grain = (x, y, a) => `<ellipse cx="${x}" cy="${y}" rx="4.3" ry="7.6" transform="rotate(${a} ${x} ${y})"/>`;
 
@@ -55,6 +63,7 @@ const TRACES = {
   bas: '<path d="M24 44 43 24H32V4H16v20H5Z"/>',
   des: '<path fill-rule="evenodd" d="M6 19h15a4 4 0 0 1 4 4v15a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V23a4 4 0 0 1 4-4Zm2 3.500a2.600 2.600 0 1 0 0 5.200 2.600 2.600 0 0 0 0-5.200Zm5.500 5.400a2.600 2.600 0 1 0 0 5.200 2.600 2.600 0 0 0 0-5.200Zm5.500 5.400a2.600 2.600 0 1 0 0 5.200 2.600 2.600 0 0 0 0-5.200ZM31 6h11a4 4 0 0 1 4 4v11a4 4 0 0 1-4 4H31a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4Zm1.500 3.300a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600Zm8 0a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600Zm-8 7.800a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600Zm8 0a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600Z"/>',
   fin: '<path d="M4 26 11 18.500 19.500 27 37 8l7.500 7L20 41.500Z"/>',
+  passer: '<path d="M6 8 22 24 6 40ZM24 8 40 24 24 40Z"/>',
   croix: '<path d="M11 4 24 17 37 4l7 7-13 13 13 13-7 7-13-13-13 13-7-7 13-13L4 11Z"/>',
   retour: '<path d="M25 9V1L11 13l14 12v-8a10.500 10.500 0 1 1-10.500 11H6.500A18.500 18.500 0 1 0 25 9Z"/>',
   banque: '<path d="M24 3 45 14v5H3v-5ZM8 22h6v14H8zM21 22h6v14h-6zM34 22h6v14h-6zM4 39h40v6H4z"/>',
@@ -68,7 +77,7 @@ export const traceIcone = (nom) => TRACES[nom];
 
 // Pastille ressource : symbole crème sur la couleur du terrain.
 export const jetonRessource = (r, n = null, classe = '') =>
-  `<span class="puce ${classe}" style="--f:${COULEURS_RESSOURCES[r].fond}" title="${COULEURS_RESSOURCES[r].nom}">${icone(r)}${n === null ? '' : `<b>${n}</b>`}<span class="sr">${COULEURS_RESSOURCES[r].nom}</span></span>`;
+  `<span class="puce ${classe}" style="--f:${COULEURS_RESSOURCES[r].fond};--ft:${COULEURS_RESSOURCES[r].tranche}" title="${COULEURS_RESSOURCES[r].nom}">${icone(r)}${n === null ? '' : `<b>${n}</b>`}<span class="sr">${COULEURS_RESSOURCES[r].nom}</span></span>`;
 
 // ---------------------------------------------------------------- pièces (centrées en 0,0)
 

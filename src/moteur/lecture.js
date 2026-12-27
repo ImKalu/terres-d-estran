@@ -93,6 +93,18 @@ export function victimesPossibles(e, j, hex) {
 
 export const peutPayer = (e, j, objet) => contient(e.joueurs[j].ressources, COUTS[objet]);
 
+// Ce qu'un joueur a de quoi construire tout de suite, avec un emplacement libre et une pièce en réserve.
+export function constructionsPossibles(e, j) {
+  const { pieces } = e.joueurs[j];
+  const libre = {
+    route: () => pieces.route > 0 && aretesRoute(e, j).length > 0,
+    colonie: () => pieces.colonie > 0 && sommetsColonie(e, j).length > 0,
+    ville: () => pieces.ville > 0 && sommetsVille(e, j).length > 0,
+    developpement: () => (e.nbPioche ?? e.pioche.length) > 0,
+  };
+  return Object.keys(libre).filter((objet) => peutPayer(e, j, objet) && libre[objet]());
+}
+
 // Cartes développement jouables tout de suite (null si possible, sinon la raison du refus).
 export function refusDev(e, j, type) {
   if (type === 'point') return 'Les points de victoire ne se jouent pas : ils comptent tout seuls.';

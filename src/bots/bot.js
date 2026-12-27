@@ -198,6 +198,37 @@ function echangeBanqueUtile(ctx, o) {
   return recoit && donne ? { type: 'echangerBanque', joueur: j, donne, recoit } : null;
 }
 
+// Petites occasions : payables tout de suite et sans trop retarder le but principal.
+function occasion(ctx, but, autres) {
+  const { main, niveau } = ctx;
+  for (const o of autres) {
+    if (o.T !== 0 || !contient(main, o.cout)) continue;
+    const retard = attente(soustraire(main, o.cout), but.cout, ctx.prod, ctx.taux) - but.T;
+    const risque = taille(main) > 7 ? 0.35 : 0;
+    if (o.valeur + risque > but.score * retard * niveau.patience + 0.1) {
+      const a = agir(ctx, o);
+      if (a) return a;
+    }
+  }
+  return null;
+}
+// Première route d'un projet de colonie : la poser tôt réserve l'emplacement.
+const routeEnAvance = ({ main, niveau, j }, but) => (but.type === 'colonie' && but.routes.length && but.T <= niveau.avance && contient(main, COUTS.route)
+  ? { type: 'construireRoute', joueur: j, arete: but.routes[0] } : null);
+const distraitPour = (ctx, but) => ctx.niveau.distraction > 0 && but.valeur < 20
+  && hasardDuTour(ctx, 'distraction') < ctx.niveau.distraction;
+
+// Construction spéciale, entre deux tours : seulement ce que la main permet, sans échange ni carte jouée.
+function jouerConstruction(ctx) {
+  const { main, j } = ctx;
+  const passer = { type: 'passer', joueur: j };
+  const classes = classer(ctx, objectifs(ctx), main);
+  const but = classes[0];
+  if (!but || distraitPour(ctx, but)) return passer;
+  if (contient(main, but.cout)) return agir(ctx, but) || passer;
+  return routeEnAvance(ctx, but) || occasion(ctx, but, classes.slice(1)) || passer;
+}
+
 function jouerPrincipal(ctx) {
   const { vue, j, main, niveau } = ctx;
   const fin = { type: 'finTour', joueur: j };
@@ -208,28 +239,14 @@ function jouerPrincipal(ctx) {
   const carte = jouerCarte(ctx, but, objs);
   if (carte) return carte;
   if (!but) return fin;
-  const distrait = niveau.distraction > 0 && but.valeur < 20
-    && hasardDuTour(ctx, 'distraction') < niveau.distraction;
-  if (distrait) return fin;
+  if (distraitPour(ctx, but)) return fin;
 
   if (but.T === 0) {
     const a = agir(ctx, but);
     if (a) return a;
   }
-  // Première route d'un projet de colonie : la poser tôt réserve l'emplacement.
-  if (but.type === 'colonie' && but.routes.length && but.T <= ctx.niveau.avance && contient(main, COUTS.route)) {
-    return { type: 'construireRoute', joueur: j, arete: but.routes[0] };
-  }
-  // Petites occasions : payables tout de suite et sans trop retarder le but principal.
-  for (const o of classes.slice(1)) {
-    if (o.T !== 0 || !contient(main, o.cout)) continue;
-    const retard = attente(soustraire(main, o.cout), but.cout, ctx.prod, ctx.taux) - but.T;
-    const risque = taille(main) > 7 ? 0.35 : 0;
-    if (o.valeur + risque > but.score * retard * niveau.patience + 0.1) {
-      const a = agir(ctx, o);
-      if (a) return a;
-    }
-  }
+  const petite = routeEnAvance(ctx, but) || occasion(ctx, but, classes.slice(1));
+  if (petite) return petite;
   const offre = proposer(ctx, but);
   if (offre) return offre;
   // Trop de cartes : autant convertir un surplus avant qu'un 7 ne tombe.
@@ -486,6 +503,7 @@ export function decider(vue, j, nomNiveau, alea) {
     case 'routesGratuites': return poserRouteGratuite(ctx);
     case 'echange': return vue.offre.de === j ? conclure(ctx) : repondre(ctx);
     case 'principal': return jouerPrincipal(ctx);
+    case 'construction': return jouerConstruction(ctx);
     default: throw new Error(`Phase inattendue : ${vue.phase}`);
   }
 }

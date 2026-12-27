@@ -3,6 +3,7 @@
 // partie.etat est l'état réel, sauvegardé aussitôt. etatVu est l'état affiché : il n'est mis à jour
 // qu'une fois les animations jouées. Pendant ce temps (`occupe`), personne ne peut agir.
 import { creerPartie, appliquer, vue } from '../moteur/moteur.js';
+import { SCENARIO_BASE, scenarioPour } from '../plateau/base.js';
 import { aleaCrypto } from '../moteur/alea.js';
 import { RESSOURCES, contient } from '../moteur/constantes.js';
 import * as L from '../moteur/lecture.js';
@@ -14,7 +15,7 @@ import { creerPlateau } from './plateau.js';
 import * as P from './panneaux.js';
 import * as D from './dialogues.js';
 import { echapper, lot, phrase } from './textes.js';
-import { VITESSES, REFLEXION, LECTURE_OFFRE, LECTURE_RESULTAT, APPEL, pause, mouvementReduit } from './temps.js';
+import { VITESSES, REFLEXION, LECTURE_OFFRE, LECTURE_RESULTAT, DELAI_CONSTRUCTION, APPEL, pause, mouvementReduit } from './temps.js';
 import { sceneDes, envolee, positionJoueur, rangerScenes } from './scenes.js';
 import { brancherSons, jouer, varier, appliquerMusique, etatSons } from './sons.js';
 import { brancherInstallation, conseilInstallation, installer as installerJeu } from './installation.js';
@@ -25,12 +26,16 @@ const $ = (id) => document.getElementById(id);
 const alea = aleaCrypto();
 
 const reglages = {
-  nom: 'Toi', couleur: 'carmin', nb: 4, niveaux: ['moyen', 'moyen', 'moyen'], objectif: 10, vitesse: 'normale',
+  nom: 'Toi', couleur: 'carmin', niveaux: ['moyen', 'moyen', 'moyen', 'aucun', 'aucun'], objectif: 10, vitesse: 'normale',
   vue3d: false, focus: true, musique: true, effets: true,
   ...chargerReglages(),
 };
 // stats et journal : plié = true. infos (téléphone) et pieces (ordinateur) : ouvert = true.
 reglages.plis = { stats: true, journal: false, infos: false, pieces: {}, ...reglages.plis };
+// Anciens réglages : le nombre de joueurs était à part. À 3 joueurs, Oriane ne joue pas.
+if (reglages.nb === 3 && !reglages.niveaux.includes('aucun')) reglages.niveaux[2] = 'aucun';
+delete reglages.nb;
+reglages.niveaux = D.NOMS_BOTS.map((_, i) => reglages.niveaux[i] ?? 'aucun'); // d'autres bots ont été ajoutés depuis
 
 let partie = null; // { etat, meta }
 let etatVu = null;
@@ -44,6 +49,8 @@ let minuterie = null;
 let resultatOffre = false; // la feuille montre l'issue d'un échange terminé
 let offreDepuis = 0;
 let finMontree = false;
+let minute = null; // début du délai laissé pour construire hors tour ; null dès que je fais un geste
+let mainRefusee = null; // main avec laquelle j'ai passé : inutile de me redemander tant qu'elle n'a pas changé
 let sauvegardeOk = true;
 
 function uiVide() {
@@ -81,6 +88,7 @@ function ciblesPour(v) {
     case 'routesGratuites': return [lieux.route(false)];
     case 'voleur': return [{ type: 'hex', objet: 'voleur', discret: false, ids: L.hexesVoleur(v) }];
     case 'principal':
+    case 'construction':
       if (ui.mode) return [lieux[ui.mode](false)];
       if (ui.panneau || ui.dev) return [];
       return Object.keys(lieux).filter((o) => P.empechement(v, HUMAIN, o) === null).map((o) => lieux[o](true));
@@ -95,6 +103,7 @@ function rendre() {
   document.documentElement.style.setProperty('--moi', COULEURS_JOUEURS[v.joueurs[HUMAIN].couleur].base);
   plateau.maj(v, ciblesPour(v), ui.fantome);
   $('joueurs').dataset.n = v.joueurs.length;
+  $('jeu').classList.toggle('tablee', v.joueurs.length > 4);
   $('joueurs').classList.toggle('deplie', PETIT.matches ? plis.infos : v.joueurs.some((p) => plis.pieces[p.id]));
   maj($('joueurs'), P.joueurs(v, meta, { desVus, plis, compact: PETIT.matches }));
   maj($('outils'), P.outils(reglages));
@@ -104,7 +113,9 @@ function rendre() {
   maj($('penurie'), penurie);
   maj($('main'), P.main(v, HUMAIN));
   maj($('cartes'), P.cartesDev(v, HUMAIN, ui.dev));
-  maj($('actions'), P.actions(v, HUMAIN, ui.mode, occupe));
+  const duree = delaiConstruction();
+  $('actions').classList.remove('sans-minute');
+  maj($('actions'), P.actions(v, HUMAIN, ui.mode, occupe, minute === null ? null : { duree, ecoule: Math.min(duree, Math.round(performance.now() - minute)) }));
   maj($('consigne'), P.consigne(v, meta, { ...ui, occupe, compact: PETIT.matches }));
   $('consigne').classList.toggle('a-toi', !occupe && L.joueursAttendus(v).includes(HUMAIN));
   $('jeu').classList.toggle('occupe', occupe);
@@ -168,12 +179,14 @@ function raconter(v, evenements, avant) {
   if (phrases.length) annoncer(phrases.join(' '), perte ? 'grave' : '');
 }
 
-function annoncerLancer({ total }, production) {
-  if (total === 7) { annoncer('<b class="nombre">7</b> Le voleur se déplace', 'grave'); return; }
-  const mien = production?.gains[HUMAIN];
+function annoncerLancer({ des, total }, production) {
+  const lancer = `<span class="lancer">${des.map(P.face).join('')}</span><b class="nombre">${total}</b>`;
+  if (total === 7) { annoncer(`${lancer} Le voleur se déplace`, 'grave'); return; }
+  const mien = production?.gains[HUMAIN] || {};
   const perdu = production?.bloque?.[HUMAIN];
-  annoncer(`<b class="nombre">${total}</b> ${mien ? `Tu reçois ${lot(mien)}` : 'Rien pour toi cette fois'}${perdu ? ` · le voleur te bloque ${lot(perdu)}` : ''}${
-    production?.manque.length ? ` · banque à court de ${production.manque.map((r) => jetonRessource(r)).join('')}` : ''}`, mien ? 'gain' : perdu ? 'grave' : '');
+  const gains = RESSOURCES.filter((r) => mien[r]).map((r) => `<span class="plus-un">${jetonRessource(r)}+${mien[r]}</span>`).join('');
+  annoncer(`${lancer}${gains}${perdu ? ` Le voleur te bloque ${lot(perdu)}` : ''}${
+    production?.manque.length ? ` Banque à court de ${production.manque.map((r) => jetonRessource(r)).join('')}` : ''}`, gains ? 'gain' : perdu ? 'grave' : '');
 }
 
 const puceVolante = (r) => jetonRessource(r, null, 'grande');
@@ -242,9 +255,21 @@ async function jouerScenes(evenements, apres, vivant) {
   }
 }
 
+// Construction hors tour : le jeu ne s'arrête pour moi que si ma main a changé depuis mon dernier refus.
+const maConstruction = (e) => e.phase === 'construction' && e.actif === HUMAIN;
+const maMain = (e) => JSON.stringify([e.joueurs[HUMAIN].ressources, e.pioche.length > 0]);
+const delaiConstruction = () => Math.round(DELAI_CONSTRUCTION * Math.max(0.6, facteur()));
+function arreterMinute() {
+  if (minute === null) return;
+  minute = null;
+  clearTimeout(minuterie);
+  $('actions').classList.add('sans-minute'); // sans redessiner : un appui est peut-être en cours sur un bouton
+}
+
 async function changer(etat) {
   clearTimeout(minuterie);
   const avant = partie.etat;
+  if (maConstruction(etat) && !maConstruction(avant) && maMain(etat) === mainRefusee) etat = appliquer(etat, { type: 'passer', joueur: HUMAIN }, alea).etat;
   partie.etat = etat;
   if (!sauverPartie(partie) && sauvegardeOk) {
     sauvegardeOk = false;
@@ -292,12 +317,15 @@ async function changer(etat) {
   }
   etatVu = etat;
   occupe = false;
+  const aMoiHorsTour = maConstruction(etat) && !maConstruction(avant);
+  minute = aMoiHorsTour ? performance.now() : null;
   // Mon offre n'a tenté personne : la fenêtre reste ouverte pour en proposer une autre.
   if (voir('offreRefusee') && P.suiviOffre(v).j === HUMAIN) ui = { ...uiVide(), panneau: 'refusee' };
   rendre();
   if (facteur() > 0 || evenements.some((ev) => ev.j === HUMAIN)) sonner(evenements);
   const nouveauTour = estMonTour(etat) && (voir('tour') || (etat.phase === 'placementColonie' && !estMonTour(avant)));
   if (nouveauTour) { plateau.camera.revenir(0, 450); annoncerMonTour(etat); }
+  if (aMoiHorsTour) jouer('offre', { volume: 0.7 });
   planifier();
 }
 
@@ -330,6 +358,8 @@ function installer(p) {
   occupe = false;
   resultatOffre = false;
   offreDepuis = performance.now();
+  minute = null;
+  mainRefusee = null;
   finMontree = p.etat.phase === 'fin';
   dessinerPlateau();
 }
@@ -365,10 +395,22 @@ function planifier() {
   const bot = attendus.find((j) => j !== HUMAIN);
   if (bot !== undefined) {
     minuterie = setTimeout(() => {
-      const r = jouerBot(partie.etat, bot, meta.niveaux[bot], alea, compteur);
-      if (r.incident) console.warn('Bot rattrapé :', r.incident);
-      changer(r.etat);
-    }, REFLEXION[etat.phase] * f);
+      // Les bots qui renoncent à construire hors tour ne font attendre personne : on enchaîne jusqu'à une vraie action.
+      let e = partie.etat;
+      let r;
+      let suivant = bot;
+      do {
+        r = jouerBot(e, suivant, meta.niveaux[suivant], alea, compteur);
+        if (r.incident) console.warn('Bot rattrapé :', r.incident);
+        e = r.etat;
+        suivant = e.actif;
+      } while (r.action.type === 'passer' && e.phase === 'construction' && suivant !== HUMAIN);
+      changer(e);
+    }, REFLEXION[etat.phase] * f * (etat.joueurs.length > 4 ? 0.7 : 1)); // à 5 ou 6, on attend déjà plus longtemps son tour
+    return;
+  }
+  if (minute !== null) {
+    minuterie = setTimeout(() => COMMANDES.passer(), Math.max(0, delaiConstruction() - (performance.now() - minute)));
     return;
   }
   // Offre que je ne peux pas accepter : elle reste affichée le temps d'être lue, puis passe seule.
@@ -428,6 +470,7 @@ function basculer(cle) {
 const COMMANDES = {
   lancer: () => agir('lancer'),
   finTour: () => agir('finTour'),
+  passer() { mainRefusee = maMain(partie.etat); agir('passer'); },
   batir(o) {
     if (occupe) return;
     const refus = P.empechement(vue(partie.etat, HUMAIN), HUMAIN, o);
@@ -478,6 +521,21 @@ const COMMANDES = {
     memoriser();
     jouer('clic');
   },
+  // Écran de départ
+  niveauBot(i) { reglages.niveaux[i] = D.niveauSuivant(reglages.niveaux, Number(i)); actualiserAccueil(); if (ileAMontrer() !== ileMontree) montrerVitrine(); },
+  objectif(d) {
+    const { min, max } = SCENARIO_BASE.objectif;
+    $('reglages').elements.objectif.value = Math.min(max, Math.max(min, Number($('reglages').elements.objectif.value) + Number(d)));
+    actualiserAccueil();
+  },
+  faceReglages() {
+    const f = $('reglages');
+    const ouvert = f.classList.toggle('retournee');
+    f.querySelector('.face-partie').inert = ouvert;
+    f.querySelector('.face-reglages').inert = !ouvert;
+    f.querySelector('.carre').setAttribute('aria-expanded', String(ouvert));
+    f.querySelector('.carre').setAttribute('aria-label', ouvert ? 'Revenir à la partie' : 'Réglages');
+  },
   zoomPlus: () => plateau.camera.zoomer(1.25),
   zoomMoins: () => plateau.camera.zoomer(0.8),
   tiroir() { $('jeu').classList.toggle('tiroir'); },
@@ -511,7 +569,7 @@ const RACCOURCIS = {
   ' ': () => { if (ui.fantome) surPlateau('valider'); else cliquer('#actions [data-act="lancer"]'); },
   enter: () => { if (ui.fantome) surPlateau('valider'); },
   escape() { if (ui.fantome) annulerFantome(); else if (ui.mode || ui.panneau || ui.dev || ui.joueur !== null) COMMANDES.fermer(); else $('jeu').classList.remove('tiroir'); },
-  t: () => cliquer('#actions [data-act="finTour"]'),
+  t: () => cliquer('#actions :is([data-act="finTour"], [data-act="passer"])'),
   r: () => COMMANDES.batir('route'), c: () => COMMANDES.batir('colonie'), v: () => COMMANDES.batir('ville'), d: () => COMMANDES.batir('developpement'),
   e: () => COMMANDES.echanger(),
   o: () => cliquer('#feuille.ouverte [data-act="repondre"][data-val="1"]'),
@@ -522,6 +580,7 @@ const RACCOURCIS = {
 let espaceTraite = false;
 let tabulation = false; // le joueur se déplace de bouton en bouton avec Tab
 document.addEventListener('pointerdown', () => { tabulation = false; }, { capture: true });
+for (const geste of ['pointerdown', 'keydown', 'wheel']) document.addEventListener(geste, arreterMinute, { capture: true, passive: true });
 document.addEventListener('keydown', (ev) => {
   if (ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const cible = ev.target;
@@ -551,14 +610,44 @@ function ouvrir(html, surFermeture) {
   f.returnValue = '';
   f.onclose = () => surFermeture?.(f.returnValue);
   if (!f.open) f.showModal();
-  f.scrollTop = 0;
+  (f.querySelector('.fiche') || f).scrollTop = 0; // le bouton du bas, sélectionné d'office, l'a fait descendre
 }
 
 function montrerFin() {
   ouvrir(D.fin(partie.etat, HUMAIN), (choix) => { if (choix === 'nouvelle') montrerAccueil(); });
 }
 
+// L'île de l'écran de départ : celle de la partie en cours, sinon une île neuve où les bots se sont installés.
+// À 5 ou 6 joueurs, c'est la grande île : elle change dès que le nombre de joueurs le demande.
+let vitrine = null;
+let ileMontree = null;
+const ilesNeuves = {};
+const nbBots = () => reglages.niveaux.filter((n) => n !== 'aucun').length;
+function ileAMontrer() {
+  const voulue = scenarioPour(nbBots() + 1);
+  if (partie && (partie.etat.phase !== 'fin' || partie.etat.scenario === voulue)) return partie.etat;
+  if (!ilesNeuves[voulue]) {
+    let e = creerPartie({ joueurs: [reglages.couleur, ...couleursBots(reglages.couleur, nbBots())].map((couleur, i) => ({ nom: `${i}`, couleur })), objectif: 10 }, alea);
+    while (e.phase.startsWith('placement')) e = jouerBot(e, e.actif, 'moyen', alea, {}).etat;
+    ilesNeuves[voulue] = e;
+  }
+  return ilesNeuves[voulue];
+}
+function montrerVitrine() {
+  fermerVitrine();
+  const etat = ileAMontrer();
+  ileMontree = etat;
+  vitrine = creerPlateau($('vitrine'), etat, () => {}, { vue3d: reglages.vue3d, compact: PETIT.matches });
+  vitrine.maj(vue(etat, HUMAIN), [], null);
+}
+function fermerVitrine() {
+  vitrine?.fermer();
+  vitrine = null;
+  $('vitrine')?.replaceChildren();
+}
+
 function montrerJeu() {
+  fermerVitrine();
   $('accueil').hidden = true;
   $('jeu').hidden = false;
   $('vitesse').value = reglages.vitesse;
@@ -568,33 +657,35 @@ function montrerAccueil() {
   clearTimeout(minuterie);
   $('jeu').classList.remove('tiroir');
   if (partie) installer(partie); // abandonne proprement une animation en cours
+  fermerVitrine();
   $('jeu').hidden = true;
   $('accueil').hidden = false;
   const enCours = partie && partie.etat.phase !== 'fin';
   const { etat } = partie || {};
-  $('accueil').innerHTML = D.accueil(reglages, enCours
-    ? `${etat.tour ? `Tour ${etat.tour}` : 'Mise en place'} · ${etat.joueurs.length} joueurs · ${etat.objectif} points` : null);
+  $('accueil').innerHTML = D.accueil(reglages, enCours ? (etat.tour ? `tour ${etat.tour}` : 'mise en place') : null);
   $('accueil').scrollTop = 0;
   const form = $('reglages');
-  const actualiser = () => {
-    const nb = Number(form.elements.nb.value);
-    form.elements.objectifVu.value = form.elements.objectif.value;
-    form.querySelector('[data-note]').hidden = !(nb === 4 && Number(form.elements.objectif.value) >= 14);
-    const autres = couleursBots(form.elements.couleur.value);
-    form.querySelectorAll('[data-bot]').forEach((d, i) => {
-      d.hidden = i >= nb - 1;
-      d.querySelector('i').style.setProperty('--c', COULEURS_JOUEURS[autres[i]].base);
-    });
-  };
-  form.addEventListener('input', actualiser);
+  form.addEventListener('input', (ev) => {
+    if (ev.target.name === 'vue') { reglages.vue3d = ev.target.value === '3d'; montrerVitrine(); }
+    actualiserAccueil();
+  });
   form.addEventListener('submit', (ev) => { ev.preventDefault(); commencer(new FormData(form)); });
-  actualiser();
+  actualiserAccueil();
+  montrerVitrine();
+}
+// Tout ce qui dépend d'un choix du formulaire : couleur et niveau des bots, points, avertissement.
+function actualiserAccueil() {
+  const { elements } = $('reglages');
+  const objectif = Number(elements.objectif.value);
+  elements.objectifVu.value = objectif;
+  $('reglages').querySelector('[data-note]').hidden = !([4, 6].includes(nbBots() + 1) && objectif >= 14);
+  maj($('bots'), D.bots(reglages.niveaux, couleursBots(elements.couleur.value, nbBots())));
 }
 
 async function commencer(f) {
   Object.assign(reglages, {
-    nom: f.get('nom').trim() || 'Toi', couleur: f.get('couleur'), nb: Number(f.get('nb')),
-    niveaux: [0, 1, 2].map((i) => f.get(`niveau${i}`)), objectif: Number(f.get('objectif')), vitesse: f.get('vitesse'), vue3d: f.get('vue') === '3d',
+    nom: f.get('nom').trim() || 'Toi', couleur: f.get('couleur'),
+    niveaux: D.NOMS_BOTS.map((_, i) => f.get(`niveau${i}`)), objectif: Number(f.get('objectif')), vitesse: f.get('vitesse'), vue3d: f.get('vue') === '3d',
   });
   sauverReglages(reglages);
   installer(fabriquer());
@@ -620,11 +711,11 @@ async function commencer(f) {
 }
 
 function fabriquer() {
-  const autres = couleursBots(reglages.couleur);
-  const niveaux = [null, ...reglages.niveaux.slice(0, reglages.nb - 1)];
+  const bots = D.NOMS_BOTS.map((nom, i) => ({ nom, niveau: reglages.niveaux[i] })).filter((b) => b.niveau !== 'aucun');
+  const autres = couleursBots(reglages.couleur, bots.length);
+  const niveaux = [null, ...bots.map((b) => b.niveau)];
   const etat = creerPartie({
-    joueurs: niveaux.map((n, i) => (i === HUMAIN
-      ? { nom: reglages.nom, couleur: reglages.couleur } : { nom: D.NOMS_BOTS[i - 1], couleur: autres[i - 1] })),
+    joueurs: [{ nom: reglages.nom, couleur: reglages.couleur }, ...bots.map(({ nom }, i) => ({ nom, couleur: autres[i] }))],
     objectif: reglages.objectif,
   }, alea);
   return { etat, meta: { humain: HUMAIN, niveaux, nomsNiveaux: niveaux.map((n) => (n ? `bot ${NIVEAUX[n].nom.toLowerCase()}` : '')) } };
@@ -638,7 +729,10 @@ function demarrer() {
   brancherInstallation(() => { const z = $('installation'); if (z) z.innerHTML = conseilInstallation(); });
   $('ouvrir-tiroir').innerHTML = icone('menu');
   // Passage portrait / paysage ou fenêtre redimensionnée : le plateau change de proportions.
-  PETIT.addEventListener('change', () => { if (partie) { dessinerPlateau(); if (enJeu()) rendre(); } });
+  PETIT.addEventListener('change', () => {
+    if (partie) { dessinerPlateau(); if (enJeu()) rendre(); }
+    if (!enJeu()) montrerVitrine();
+  });
   window.estran = { sons: etatSons }; // pour les vérifications automatiques
   $('vitesse').innerHTML = D.optionsVitesse(reglages.vitesse);
   $('vitesse').addEventListener('change', (ev) => {

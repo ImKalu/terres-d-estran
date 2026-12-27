@@ -2,7 +2,7 @@
 //   creerPartie(options, alea)        -> état initial (objet JSON pur)
 //   appliquer(etat, action, alea)     -> { ok, etat, erreur }
 // L'état reçu n'est jamais modifié ; une action refusée renvoie l'état d'origine.
-import { SCENARIOS } from '../plateau/base.js';
+import { SCENARIOS, scenarioPour } from '../plateau/base.js';
 import { genererPlateau, NON_PRODUCTIFS } from '../plateau/generation.js';
 import { RESSOURCES, COUTS, MIN_ARMEE, LIMITE_MAIN, lotVide, taille, contient } from './constantes.js';
 import { longueurRoute, attribuerRouteLongue } from './routes.js';
@@ -15,9 +15,10 @@ const exiger = (condition, message) => { if (!condition) throw new ActionIllegal
 
 // ---------------------------------------------------------------- création
 
-export function creerPartie({ joueurs, objectif, scenario = 'base' }, alea) {
+// Sans précision, le plateau dépend du nombre de joueurs : 3 ou 4 sur l'île, 5 ou 6 sur la grande.
+export function creerPartie({ joueurs, objectif, scenario = scenarioPour(joueurs.length) }, alea) {
   const sc = SCENARIOS[scenario];
-  if (!sc) throw new Error('Scénario inconnu');
+  if (!sc) throw new Error(scenario ? 'Scénario inconnu' : 'Il faut de 3 à 6 joueurs');
   if (joueurs.length < sc.joueurs.min || joueurs.length > sc.joueurs.max) {
     throw new Error(`Il faut de ${sc.joueurs.min} à ${sc.joueurs.max} joueurs`);
   }
@@ -26,6 +27,7 @@ export function creerPartie({ joueurs, objectif, scenario = 'base' }, alea) {
     throw new Error(`L'objectif doit être compris entre ${sc.objectif.min} et ${sc.objectif.max} points`);
   }
   const plateau = genererPlateau(sc, alea);
+  const deserts = plateau.terrains.flatMap((t, h) => (t === 'desert' ? [h] : []));
   const premier = alea.entier(joueurs.length);
   const tour = joueurs.map((_, i) => (premier + i) % joueurs.length);
   return {
@@ -33,7 +35,7 @@ export function creerPartie({ joueurs, objectif, scenario = 'base' }, alea) {
     scenario,
     objectif: but,
     plateau,
-    voleur: plateau.terrains.indexOf('desert'),
+    voleur: deserts.length > 1 ? alea.choisir(deserts) : deserts[0],
     joueurs: joueurs.map(({ nom, couleur }, id) => ({
       id, nom, couleur,
       ressources: lotVide(),
@@ -58,6 +60,7 @@ export function creerPartie({ joueurs, objectif, scenario = 'base' }, alea) {
     defausses: {},
     victimes: [],
     routesGratuites: 0,
+    speciale: null, // construction spéciale : { apres: joueur du tour fini, file: joueurs restants }
     offre: null,
     offresCeTour: 0,
     routeLongue: null,
@@ -78,6 +81,7 @@ function cloner(e) {
 
 const PROGRES = new Set(['colonie', 'ville', 'route', 'achatDev', 'dev']);
 function noter(e, evenement) {
+  if (e.phase === 'construction') evenement.special = true;
   e.journal.push({ n: e.journal.length, tour: e.tour, ...evenement });
   if (PROGRES.has(evenement.t)) e.dernierProgres = e.tour;
 }
@@ -127,9 +131,9 @@ function majArmee(e, j) {
   }
 }
 
-// On ne gagne que pendant son propre tour.
+// On ne gagne que pendant son propre tour, donc jamais pendant une construction spéciale.
 function verifierVictoire(e) {
-  if (e.tour === 0 || e.phase === 'fin') return;
+  if (e.tour === 0 || e.phase === 'fin' || e.phase === 'construction') return;
   if (L.pointsTotaux(e, e.actif) >= e.objectif) {
     e.phase = 'fin';
     e.gagnant = e.actif;
@@ -165,6 +169,22 @@ function commencerTour(e, j) {
   e.devJoueeCeTour = false;
   e.offresCeTour = 0;
   noter(e, { t: 'tour', j });
+}
+
+// Construction spéciale (5 ou 6 joueurs) : après chaque tour, les autres joueurs peuvent construire ou acheter
+// une carte, chacun à son tour de table, avec ce qu'ils ont en main. Ni échange, ni carte jouée.
+// Celui qui n'a de quoi rien construire est passé d'office ; `actif` est le joueur qui construit.
+function constructeurSuivant(e) {
+  const { file, apres } = e.speciale;
+  while (file.length) {
+    const j = file.shift();
+    if (L.constructionsPossibles(e, j).length === 0) continue;
+    e.actif = j;
+    e.phase = 'construction';
+    return;
+  }
+  e.speciale = null;
+  commencerTour(e, (apres + 1) % e.joueurs.length);
 }
 
 function produire(e, total) {
@@ -283,7 +303,7 @@ const ACTIONS = {
 
   construireColonie(e, { joueur, sommet }) {
     exigerActif(e, joueur);
-    exigerPhase(e, 'placementColonie', 'principal');
+    exigerPhase(e, 'placementColonie', 'principal', 'construction');
     const p = e.joueurs[joueur];
     exiger(p.pieces.colonie > 0, "Tu n'as plus de colonie en réserve.");
     const enPlacement = e.phase === 'placementColonie';
@@ -311,10 +331,10 @@ const ACTIONS = {
 
   construireRoute(e, { joueur, arete }) {
     exigerActif(e, joueur);
-    exigerPhase(e, 'placementRoute', 'principal', 'routesGratuites');
+    exigerPhase(e, 'placementRoute', 'principal', 'construction', 'routesGratuites');
     const p = e.joueurs[joueur];
     exiger(p.pieces.route > 0, "Tu n'as plus de route en réserve.");
-    const payante = e.phase === 'principal';
+    const payante = e.phase === 'principal' || e.phase === 'construction';
     if (payante) exiger(L.peutPayer(e, joueur, 'route'), 'Ressources insuffisantes pour une route.');
     exiger(L.aretesRoute(e, joueur).includes(arete), 'Emplacement interdit pour une route.');
     if (payante) payerBanque(e, joueur, COUTS.route);
@@ -344,7 +364,7 @@ const ACTIONS = {
 
   construireVille(e, { joueur, sommet }) {
     exigerActif(e, joueur);
-    exigerPhase(e, 'principal');
+    exigerPhase(e, 'principal', 'construction');
     const p = e.joueurs[joueur];
     exiger(p.pieces.ville > 0, "Tu n'as plus de ville en réserve.");
     exiger(L.peutPayer(e, joueur, 'ville'), 'Ressources insuffisantes pour une ville.');
@@ -358,7 +378,7 @@ const ACTIONS = {
 
   acheterDev(e, { joueur }) {
     exigerActif(e, joueur);
-    exigerPhase(e, 'principal');
+    exigerPhase(e, 'principal', 'construction');
     exiger(e.pioche.length > 0, 'La pioche est vide.');
     exiger(L.peutPayer(e, joueur, 'developpement'), 'Ressources insuffisantes pour une carte développement.');
     payerBanque(e, joueur, COUTS.developpement);
@@ -489,9 +509,20 @@ const ACTIONS = {
   finTour(e, { joueur }) {
     exigerActif(e, joueur);
     exigerPhase(e, 'principal');
-    commencerTour(e, (joueur + 1) % e.joueurs.length);
+    if (!SCENARIOS[e.scenario].constructionSpeciale) { commencerTour(e, (joueur + 1) % e.joueurs.length); return; }
+    const n = e.joueurs.length;
+    e.speciale = { apres: joueur, file: Array.from({ length: n - 1 }, (_, i) => (joueur + 1 + i) % n) };
+    constructeurSuivant(e);
+  },
+
+  // Fin de ma construction spéciale : au joueur suivant, ou au tour suivant.
+  passer(e, { joueur }) {
+    exigerActif(e, joueur);
+    exigerPhase(e, 'construction');
+    constructeurSuivant(e);
   },
 };
+const CONSTRUIRE = new Set(['construireRoute', 'construireColonie', 'construireVille', 'acheterDev']);
 
 export function appliquer(etat, action, alea) {
   try {
@@ -501,8 +532,10 @@ export function appliquer(etat, action, alea) {
     exiger(Number.isInteger(action.joueur) && etat.joueurs[action.joueur] !== undefined, 'Joueur inconnu.');
     const e = cloner(etat);
     ACTIONS[action.type](e, action, alea);
+    // Plus rien à construire : la construction spéciale se termine toute seule.
+    if (e.phase === 'construction' && CONSTRUIRE.has(action.type) && !L.constructionsPossibles(e, e.actif).length) constructeurSuivant(e);
     verifierVictoire(e);
-    if (action.type === 'finTour') verifierSaturation(e);
+    if (etat.tour > 0 && e.tour > etat.tour) verifierSaturation(e);
     return { ok: true, etat: e };
   } catch (err) {
     if (err instanceof ActionIllegale) return { ok: false, etat, erreur: err.message };

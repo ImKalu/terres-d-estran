@@ -53,6 +53,11 @@ export function creerTopologie(cases) {
     hexes.push(hex);
   });
 
+  // Le centre de l'île devient l'origine, quelles que soient les rangées.
+  const milieu = (axe) => (Math.min(...sommets.map((s) => s[axe])) + Math.max(...sommets.map((s) => s[axe]))) / 2;
+  const [mx, my] = [milieu('x'), milieu('y')];
+  if (Math.hypot(mx, my) > 1e-9) for (const p of [...hexes, ...sommets, ...aretes]) { p.x -= mx; p.y -= my; }
+
   for (const ar of aretes) {
     if (ar.hexes.length === 2) {
       const [h1, h2] = ar.hexes;

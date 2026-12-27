@@ -34,6 +34,7 @@ charger(path.join(racine, 'src/ui/app.js'));
 const script = `(() => {\n'use strict';\nconst __m = {};\n${[...modules.values()].join('\n')}\n})();`.replace(/<\/script/gi, '<\\/script');
 const base = fs.readFileSync(path.join(racine, 'src/ui/page.html'), 'utf8')
   .replace('/*STYLE*/', () => fs.readFileSync(path.join(racine, 'src/ui/style.css'), 'utf8'))
+  .replace('/*POLICE*/', () => fs.readFileSync(path.join(racine, 'src/ui/police/fredoka.woff2')).toString('base64'))
   .replace('/*SCRIPT*/', () => script);
 const externes = base.replaceAll('http://www.w3.org/2000/svg', '').match(/https?:\/\/[^\s"')]+/g);
 if (externes) throw new Error(`Adresse externe trouvée : ${externes.join(', ')}`);

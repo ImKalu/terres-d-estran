@@ -62,11 +62,12 @@ test('mise en place initiale de la partie', () => {
   assert.equal(premiers.size, 4, 'le premier joueur est tiré au sort');
 });
 
-test('3 ou 4 joueurs seulement, objectif de 10 à 15 points', () => {
+test('de 3 à 6 joueurs, objectif de 10 à 15 points', () => {
   const creer = (n, objectif) => creerPartie(
-    { joueurs: [...NOMS, 'Eve'].slice(0, n).map((nom) => ({ nom, couleur: 'x' })), objectif }, aleaGraine(1));
+    { joueurs: [...NOMS, 'Eve', 'Fay', 'Gus'].slice(0, n).map((nom) => ({ nom, couleur: 'x' })), objectif }, aleaGraine(1));
   assert.throws(() => creer(2, 10));
-  assert.throws(() => creer(5, 10));
+  assert.throws(() => creer(7, 10));
+  assert.deepEqual([3, 4, 5, 6].map((n) => creer(n, 10).scenario), ['base', 'base', 'grand', 'grand']);
   assert.throws(() => creer(3, 9));
   assert.throws(() => creer(3, 16));
   for (let but = 10; but <= 15; but++) assert.equal(creer(4, but).objectif, but);

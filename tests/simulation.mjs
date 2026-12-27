@@ -46,6 +46,7 @@ function jouerTache({ groupe, controle, ...options }) {
     groupe, finie: r.finie, incidents: r.incidents, anomalies: r.anomalies, tours: r.etat.tour,
     maxActions: r.maxActions, vols, entreBots, saturee: r.etat.journal.at(-1).t === 'saturation',
     vainqueur: gagnant === null ? null : options.niveaux[gagnant], exAequo: exAequo.length,
+    speciales: r.etat.journal.filter((ev) => ev.special).length,
   };
 }
 
@@ -59,9 +60,9 @@ export function jouerEnParallele(taches) {
   }))).then((x) => x.flat());
 }
 
-const FORMATS = [[3, 10], [4, 10], [3, 12], [4, 12], [3, 15], [4, 15]];
+const FORMATS = [[3, 10], [4, 10], [3, 12], [4, 12], [3, 15], [4, 15], [5, 10], [6, 10], [5, 12], [6, 12], [5, 15], [6, 15]];
 const DUELS = [['moyen', 'debutant', 'debutant'], ['fort', 'moyen', 'moyen'], ['fort', 'debutant', 'debutant', 'debutant'],
-  ['fort', 'moyen', 'moyen', 'moyen'], ['fort', 'moyen', 'debutant']];
+  ['fort', 'moyen', 'moyen', 'moyen'], ['fort', 'moyen', 'debutant'], ['fort', 'moyen', 'moyen', 'debutant', 'debutant', 'debutant']];
 
 async function principal(n) {
   const taches = [];
@@ -81,7 +82,7 @@ async function principal(n) {
       });
     }
   }
-  for (const nb of [3, 4]) {
+  for (const nb of [3, 4, 6]) {
     for (const niv of NIV) {
       for (let g = 0; g < n; g++) {
         taches.push({ groupe: `vols ${nb} ${niv}`, controle: false, graine: 900000 + g, niveaux: Array(nb).fill(niv) });
@@ -102,7 +103,7 @@ async function principal(n) {
     const finies = l.filter((r) => r.finie).length;
     console.log(`  ${nb} joueurs, ${objectif} pts : ${finies}/${l.length} finies (dont ${l.filter((r) => r.saturee).length} par saturation), `
       + `${incidents.length} incident(s), ${pb.length} anomalie(s), tours : médiane ${tours[tours.length >> 1]}, max ${tours.at(-1)}, `
-      + `au plus ${Math.max(...l.map((r) => r.maxActions))} actions par tour`);
+      + `au plus ${Math.max(...l.map((r) => r.maxActions))} actions par tour${nb > 4 ? `, ${(l.reduce((s, r) => s + r.speciales, 0) / l.length).toFixed(0)} constructions hors tour par partie` : ''}`);
     [...incidents.slice(0, 3), ...pb.slice(0, 3)].forEach((x) => console.log('    !', x));
     if (incidents.length || pb.length || finies < l.length) echec = true;
   }
@@ -117,7 +118,7 @@ async function principal(n) {
     console.log(`  ${compo.join(' / ')} -> victoires par joueur : ${parts.join(', ')} (hasard : ${(100 / compo.length).toFixed(0)} %)`);
   }
   console.log('Équité : part des vols subie par le siège 0 (celui de l’humain), commis par les autres');
-  for (const nb of [3, 4]) {
+  for (const nb of [3, 4, 6]) {
     for (const niv of NIV) {
       const l = de(`vols ${nb} ${niv}`);
       const total = l.reduce((s, r) => s + r.vols.reduce((a, b) => a + b, 0), 0);

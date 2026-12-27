@@ -26,13 +26,15 @@ export function actionDeSecours(e, j) {
     case 'vol': return { type: 'voler', joueur: j, cible: e.victimes[0] };
     case 'echange': return e.offre.de === j
       ? { type: 'annulerEchange', joueur: j } : { type: 'repondreEchange', joueur: j, accepte: false };
+    case 'construction': return { type: 'passer', joueur: j };
     default: return { type: 'finTour', joueur: j };
   }
 }
 
-// `compteur` est un objet { tour, actions } conservé par l'appelant.
+// `compteur` est un objet { tour, actions } conservé par l'appelant. Une construction spéciale compte à part.
 export function jouerBot(etat, j, niveau, alea, compteur, decideur = decider) {
-  if (compteur.tour !== etat.tour) { compteur.tour = etat.tour; compteur.actions = 0; }
+  const tour = etat.phase === 'construction' ? `${etat.tour}+${j}` : etat.tour;
+  if (compteur.tour !== tour) { compteur.tour = tour; compteur.actions = 0; }
   compteur.actions += 1;
   let incident = null;
   if (compteur.actions > MAX_ACTIONS_PAR_TOUR) incident = "trop d'actions dans le tour";

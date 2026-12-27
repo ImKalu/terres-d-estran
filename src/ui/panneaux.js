@@ -38,8 +38,8 @@ const derniereProduction = (v) => {
   return ev?.tour === v.tour && v.phase !== 'fin' ? ev : null;
 };
 
-// Un bandeau par joueur : son nom et ses points. Un appui montre le reste : tous les compteurs sur
-// téléphone, les pièces en réserve sur ordinateur. desVus : dés posés près de celui qui les a lancés.
+// Une plaque peinte par joueur : son nom, et ses points sur une rondelle. Un appui montre le reste : tous les
+// compteurs sur téléphone, les pièces en réserve sur ordinateur. desVus : dés posés près de celui qui les a lancés.
 export function joueurs(v, meta, { desVus, plis, compact }) {
   const sc = SCENARIOS[v.scenario];
   const prod = derniereProduction(v);
@@ -57,10 +57,10 @@ export function joueurs(v, meta, { desVus, plis, compact }) {
         ${info('chevalier', p.chevaliers, `${p.chevaliers} chevaliers joués${v.armee === p.id ? ' : Armée la plus puissante, 2 points' : ''}`, v.armee === p.id ? 'titre' : '')}
         ${info('routes', p.longueur, `Route continue de ${p.longueur}${v.routeLongue === p.id ? ' : Route la plus longue, 2 points' : ''}`, v.routeLongue === p.id ? 'titre' : '')}
         <span class="gains">${gains ? lot(gains) : ''}</span></div>`;
-    return `<div class="siege" data-j="${p.id}"><section class="natte ${v.actif === p.id ? 'actif' : ''} ${attendus.includes(p.id) ? 'attendu' : ''} ${ouvert ? 'ouverte' : ''}" style="--c:${c.base};--cf:${c.fonce};--ct:${c.texte}">
-      <button class="entete" data-act="${compact ? 'infosJoueurs' : 'pieces'}" data-val="${p.id}" data-k="j${p.id}" aria-expanded="${ouvert}" title="${ouvert ? 'Réduire' : 'Voir'} ${compact ? 'les compteurs des joueurs' : 'les pièces en réserve'}">
-        <span class="nom">${echapper(p.nom)}</span><small>${moi ? (p.nom === 'Toi' ? '' : 'toi') : meta.nomsNiveaux[p.id]}</small>
-        <span class="score" title="Points visibles${cache ? `, plus ${cache} carte(s) Point secrète(s)` : ''}"><b>${L.pointsPublics(v, p.id)}</b>${cache ? `<i>+${cache}</i>` : ''}</span><i class="chevron"></i></button>
+    return `<div class="siege" data-j="${p.id}"><section class="natte ${v.actif === p.id ? 'actif' : ''} ${attendus.includes(p.id) ? 'attendu' : ''} ${ouvert ? 'ouverte' : ''}" style="--face:${c.base};--tranche:${c.tranche};--ct:${c.texte}">
+      <button class="entete" data-act="${compact ? 'infosJoueurs' : 'pieces'}" data-val="${p.id}" data-k="j${p.id}" aria-expanded="${ouvert}" title="${echapper(p.nom)}${moi ? '' : `, ${meta.nomsNiveaux[p.id]}`} : ${ouvert ? 'réduire' : 'voir'} ${compact ? 'les compteurs' : 'les pièces en réserve'}">
+        <span class="nom">${echapper(p.nom)}</span>
+        <span class="score" title="Points visibles${cache ? `, plus ${cache} carte(s) Point secrète(s)` : ''}"><b>${L.pointsPublics(v, p.id)}</b>${cache ? `<i>+${cache}</i>` : ''}</span></button>
       ${compact && !ouvert ? '' : infos}${!compact && ouvert ? reserve(p, sc) : ''}</section>
       <div class="place-des">${desVus?.j === p.id ? `${face(desVus.des[0])}${face(desVus.des[1])}<b class="${desVus.des[0] + desVus.des[1] === 7 ? 'sept' : ''}">${desVus.des[0] + desVus.des[1]}</b>` : ''}</div></div>`;
   }).join('');
@@ -89,9 +89,14 @@ export function journal(v, moi) {
   const lignes = [];
   let bloc = [];
   let entete = '';
+  let tour = null;
   const fermer = () => { if (bloc.length || entete) lignes.push(`<li>${entete}${bloc.map((x) => `<p>${x}</p>`).join('')}</li>`); };
   for (const ev of v.journal.slice(-160)) {
-    if (ev.t === 'tour') { fermer(); bloc = []; entete = `<h4>Tour ${ev.tour} · ${nomJoueur(v, ev.j, moi)}</h4>`; continue; }
+    if (ev.t === 'tour') { fermer(); bloc = []; tour = ev; entete = `<h4>Tour ${ev.tour} ${nomJoueur(v, ev.j, moi)}</h4>`; continue; }
+    if (ev.t === 'des' && tour?.tour === ev.tour) { // les dés du tour, à droite de son titre
+      entete = `<h4>Tour ${ev.tour} ${nomJoueur(v, ev.j, moi)}<span class="total">${face(ev.des[0])}${face(ev.des[1])}${ev.total}</span></h4>`;
+      continue;
+    }
     const p = phrase(v, ev, moi);
     if (p) bloc.push(p);
   }
@@ -103,7 +108,7 @@ export function main(v, moi) {
   const p = v.joueurs[moi];
   const taux = L.tauxBanque(v, moi);
   const gains = derniereProduction(v)?.gains[moi] || {};
-  return RESSOURCES.map((r) => `<div data-r="${r}" class="carte-r ${p.ressources[r] ? '' : 'zero'}" style="--f:${COULEURS_RESSOURCES[r].fond};--l:${COULEURS_RESSOURCES[r].clair}"
+  return RESSOURCES.map((r) => `<div data-r="${r}" class="carte-r ${p.ressources[r] ? '' : 'zero'}" style="--face:${COULEURS_RESSOURCES[r].fond};--tranche:${COULEURS_RESSOURCES[r].tranche}"
     title="${nomRessource(r)} : ${p.ressources[r]} (échange banque ${taux[r]}:1)">${icone(r)}<span class="sr">${nomRessource(r)}</span><b>${p.ressources[r]}</b>${gains[r] ? `<em>+${gains[r]}</em>` : ''}</div>`).join('');
 }
 
@@ -124,7 +129,7 @@ export function empechement(v, moi, objet) {
   if (v.phase === 'fin') return 'La partie est terminée.';
   if (v.actif !== moi) return 'Attends ton tour.';
   if (v.phase === 'lancer') return 'Lance d’abord les dés.';
-  if (v.phase !== 'principal') return 'Termine d’abord l’action en cours.';
+  if (v.phase !== 'principal' && v.phase !== 'construction') return 'Termine d’abord l’action en cours.';
   if (objet !== 'developpement' && p.pieces[objet] === 0) return `Plus de ${OBJETS[objet].nom.toLowerCase()} en réserve.`;
   if (objet === 'developpement' && v.nbPioche === 0) return 'La pioche est vide.';
   const manque = RESSOURCES.filter((r) => p.ressources[r] < (COUTS[objet][r] || 0));
@@ -135,30 +140,44 @@ export function empechement(v, moi, objet) {
   return null;
 }
 
-// Une seule ligne de symboles : l'action du moment (dés, puis fin du tour), l'échange, et les
-// constructions possibles tout de suite. Leur coût est sur la carte posée près du plateau.
-export function actions(v, moi, mode, occupe) {
+// Le gros bouton, toujours au centre : lancer les dés, puis finir le tour. De chaque côté, l'échange et les
+// constructions. Chaque commande garde sa place ; celles qui ne servent pas maintenant sont éteintes, et disent
+// pourquoi quand on les touche. Les coûts sont sur la carte posée près du plateau.
+// minute : { duree, ecoule } tant que ma construction hors tour attend un premier geste.
+export function actions(v, moi, mode, occupe, minute = null) {
   const p = v.joueurs[moi];
   const bouton = (classe, act, val, ico, nom, touche, titre, etat = '') => `<button class="${classe}" data-act="${act}" ${val ? `data-val="${val}"` : ''} data-k="${val ? `b-${val}` : act === 'echanger' ? 'ech' : 'main'}" ${etat}
     title="${titre}${touche ? ` (touche ${touche})` : ''}" aria-label="${titre}">${icone(ico)}<span>${nom}</span></button>`;
   const monTour = v.actif === moi && v.phase !== 'fin';
   const peutEchanger = monTour && v.phase === 'principal' && taille(p.ressources) > 0;
-  const principal = monTour && v.phase === 'lancer'
+  const anneau = minute ? `<svg class="minute" viewBox="0 0 100 100" aria-hidden="true"><circle r="47" cx="50" cy="50" pathLength="1" style="animation-duration:${minute.duree}ms;animation-delay:-${minute.ecoule}ms"/></svg>` : '';
+  const principal = monTour && v.phase === 'construction'
+    ? bouton('batir principal passer', 'passer', '', 'passer', 'Passer', 'T', 'Passer : ne rien construire de plus', occupe ? 'disabled' : '').replace('</button>', `${anneau}</button>`)
+    : monTour && v.phase === 'lancer'
     ? bouton('batir principal des', 'lancer', '', 'des', 'Lancer', 'Espace', 'Lancer les dés', occupe ? 'disabled' : '')
     : bouton('batir principal', 'finTour', '', 'fin', 'Terminer', 'T', 'Terminer le tour', monTour && v.phase === 'principal' ? '' : 'disabled');
   const touches = { route: 'R', colonie: 'C', ville: 'V', developpement: 'D' };
-  const possibles = Object.entries(OBJETS).filter(([o]) => empechement(v, moi, o) === null).map(([o, { nom }]) =>
-    bouton(`batir ${mode === o ? 'choisi' : ''}`, 'batir', o, o === 'developpement' ? 'carte' : o, nom, touches[o], `Construire : ${nom}`, 'aria-disabled="false"')).join('');
-  return `${principal}${bouton('batir echanger', 'echanger', '', 'echange', 'Échanger', 'E', 'Échanger avec la banque ou les joueurs', `aria-disabled="${!peutEchanger}"`)}${possibles}`;
+  const construire = (o) => {
+    const refus = empechement(v, moi, o);
+    const { nom } = OBJETS[o];
+    return bouton(`batir ${mode === o ? 'choisi' : ''}`, 'batir', o, o === 'developpement' ? 'carte' : o, o === 'developpement' ? 'Carte' : nom, touches[o],
+      refus ? `${nom} : ${refus}` : `Construire : ${nom}`, `aria-disabled="${refus !== null}"`);
+  };
+  // Colonie et ville partagent une place : on y voit celle qui est possible, les deux si les deux le sont.
+  const batiments = ['colonie', 'ville'].filter((o) => empechement(v, moi, o) === null);
+  if (!batiments.length) batiments.push(L.sommetsColonie(v, moi).length || !L.sommetsVille(v, moi).length ? 'colonie' : 'ville');
+  return `<div class="cote">${bouton('batir echanger', 'echanger', '', 'echange', 'Échanger', 'E', 'Échanger avec la banque ou les joueurs', `aria-disabled="${!peutEchanger}"`)}${construire('route')}</div>
+    ${principal}<div class="cote">${batiments.map(construire).join('')}${construire('developpement')}</div>`;
 }
 
 export const offrePossible = (v, moi) => contient(v.joueurs[moi].ressources, v.offre.recoit);
 
-// Petits boutons d'affichage et de son, en haut à droite.
+// Boutons d'affichage et de son. Sur ordinateur, le dernier déplie le reste : vitesse, zoom, aide, statistiques.
 export function outils(r) {
-  const b = (act, ico, titre, actif) => `<button data-act="${act}" data-k="o-${act}" title="${titre}" aria-label="${titre}" ${actif === undefined ? '' : `aria-pressed="${actif}"`}>${icone(ico)}</button>`;
-  return `${b('vue3d', 'cube', `Vue 3D légère : ${r.vue3d ? 'activée' : 'désactivée'} (touche 3)`, r.vue3d)}${b('zoomMoins', 'moins', 'Éloigner (touche -)')}${b('zoomPlus', 'plus', 'Rapprocher (touche +)')}
-    ${b('focus', 'viseur', `Suivre les constructions : ${r.focus ? 'oui' : 'non'} (touche F)`, r.focus)}${b('musique', 'note', `Musique : ${r.musique ? 'activée' : 'coupée'}`, r.musique)}${b('effets', 'son', `Effets sonores : ${r.effets ? 'activés' : 'coupés'}`, r.effets)}`;
+  const b = (act, ico, titre, actif, classe = '') => `<button class="${classe}" data-act="${act}" data-k="o-${act}" title="${titre}" aria-label="${titre}" ${actif === undefined ? '' : `aria-pressed="${actif}"`}>${icone(ico)}</button>`;
+  return `${b('vue3d', 'cube', `Vue 3D légère : ${r.vue3d ? 'activée' : 'désactivée'} (touche 3)`, r.vue3d)}${b('focus', 'viseur', `Suivre les constructions : ${r.focus ? 'oui' : 'non'} (touche F)`, r.focus)}
+    ${b('musique', 'note', `Musique : ${r.musique ? 'activée' : 'coupée'}`, r.musique)}${b('effets', 'son', `Effets sonores : ${r.effets ? 'activés' : 'coupés'}`, r.effets)}${b('tiroir', 'menu', 'Plus de réglages', undefined, 'plus-outils')}
+    ${b('zoomMoins', 'moins', 'Éloigner (touche -)', undefined, 'reglage')}${b('zoomPlus', 'plus', 'Rapprocher (touche +)', undefined, 'reglage')}`;
 }
 
 export function consigne(v, meta, ui) {
@@ -168,20 +187,21 @@ export function consigne(v, meta, ui) {
   if (ui.occupe && v.phase === 'lancer') return v.actif === moi ? 'Tes dés roulent…' : `<b>${nom}</b> lance les dés`;
   if (ui.fantome) return ui.compact ? 'Touche encore pour <b>poser</b>' : 'Clique encore au même endroit pour <b>poser</b>';
   if (v.phase === 'defausse' && v.defausses[moi]) return `Un 7 ! Défausse <b>${v.defausses[moi]} cartes</b>`;
-  if (v.phase === 'defausse') return 'Un 7 ! Les joueurs trop chargés défaussent…';
+  if (v.phase === 'defausse') return 'Un 7 ! Les autres défaussent…';
   if (v.phase === 'echange' && v.offre.de !== moi && v.offre.cibles.includes(moi) && v.offre.reponses[moi] === undefined) return `<b>${nom}</b> propose un échange`;
+  if (v.phase === 'construction' && v.actif !== moi) return `<b>${nom}</b> construit hors tour`;
   if (v.actif !== moi) return `Au tour de <b>${nom}</b>`;
   switch (v.phase) {
     case 'placementColonie': return `Place ta <b>${v.placement.index < v.joueurs.length ? 'première' : 'deuxième'} colonie</b>`;
-    case 'placementRoute': return 'Pose une <b>route</b> contre cette colonie';
+    case 'placementRoute': return 'Pose une <b>route</b> à côté';
     case 'lancer': return 'À toi : <b>lance les dés</b>';
-    case 'voleur': return 'Pose le <b>voleur</b> sur une autre tuile';
+    case 'voleur': return 'Pose le <b>voleur</b> ailleurs';
     case 'vol': return 'À qui voles-tu <b>une carte</b> ?';
-    case 'routesGratuites': return `Pose une <b>route gratuite</b> (encore ${v.routesGratuites})`;
+    case 'routesGratuites': return `Pose <b>${v.routesGratuites > 1 ? '2 routes gratuites' : '1 route gratuite'}</b>`;
     case 'echange': return 'Les autres réfléchissent…';
     default:
-      if (ui.mode) return `Choisis l’emplacement : <b>${OBJETS[ui.mode].nom.toLowerCase()}</b> <button data-act="annulerMode" class="lien">Annuler</button>`;
-      return 'Construis, échange ou <b>termine</b>';
+      if (ui.mode) return `Où poser la <b>${OBJETS[ui.mode].nom.toLowerCase()}</b> ? <button data-act="annulerMode" class="lien" title="Annuler" aria-label="Annuler">${icone('croix')}</button>`;
+      return v.phase === 'construction' ? 'Hors tour : <b>construis</b> ou passe' : 'Construis, échange ou <b>termine</b>';
   }
 }
 
@@ -197,10 +217,10 @@ const fleche = (sens, r, x) => {
   const dire = x.neutre ? `Reprendre : ${nomRessource(r)}` : `${sens === 'haut' ? 'Donner' : 'Recevoir'} : ${nomRessource(r)}`;
   return `<button class="${classe}" data-act="${x.act}" data-val="${x.val || r}" data-k="${x.act}${r}${sens}" ${x.inactif ? 'disabled' : ''} title="${dire}" aria-label="${dire}">${icone(sens)}</button>`;
 };
-const rang = (r, n, { haut, bas, note = '', manque = false } = {}) => `<div class="rang ${n < 0 ? 'donne' : n > 0 ? 'recoit' : ''} ${manque ? 'manque' : ''}" style="--f:${COULEURS_RESSOURCES[r].fond}">
+const rang = (r, n, { haut, bas, note = '', manque = false } = {}) => `<div class="rang ${n < 0 ? 'donne' : n > 0 ? 'recoit' : ''} ${manque ? 'manque' : ''}" style="--f:${COULEURS_RESSOURCES[r].fond};--ft:${COULEURS_RESSOURCES[r].tranche}">
   ${fleche('haut', r, haut)}<span class="res" title="${nomRessource(r)}">${icone(r)}<span class="sr">${n < 0 ? 'Tu donnes' : n > 0 ? 'Tu reçois' : ''} ${nomRessource(r)}${manque ? ', il t’en manque' : ''}</span></span><b>${n ? Math.abs(n) : ''}</b>${note ? `<small>${note}</small>` : ''}${fleche('bas', r, bas)}</div>`;
 
-const fermer = '<button class="fermer" data-act="fermer" data-k="x" aria-label="Fermer">×</button>';
+const fermer = `<button class="fermer" data-act="fermer" data-k="x" aria-label="Fermer">${icone('croix')}</button>`;
 
 // Un échange avec la banque est-il possible avec ces deux lots ?
 export function lotsPourBanque(v, moi, donne, recoit) {
@@ -312,7 +332,7 @@ export function feuille(v, meta, ui, scene) {
     const refus = L.refusDev(v, moi, t);
     let choix = '';
     if (refus === null && t === 'monopole') {
-      choix = `<div class="ressources">${RESSOURCES.map((r) => `<button data-act="monopole" data-val="${r}" data-k="m${r}" style="--f:${COULEURS_RESSOURCES[r].fond}" title="${nomRessource(r)}" aria-label="${nomRessource(r)}">${icone(r)}</button>`).join('')}</div>`;
+      choix = `<div class="ressources">${RESSOURCES.map((r) => `<button data-act="monopole" data-val="${r}" data-k="m${r}" style="--face:${COULEURS_RESSOURCES[r].fond};--tranche:${COULEURS_RESSOURCES[r].tranche}" title="${nomRessource(r)}" aria-label="${nomRessource(r)}">${icone(r)}</button>`).join('')}</div>`;
     } else if (refus === null && t === 'innovation') {
       const requis = Math.min(2, taille(v.banque));
       const n = taille(ui.lot);

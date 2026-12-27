@@ -31,6 +31,7 @@ export function phrase(e, ev, moi) {
   const q = (j, toi) => nomJoueur(e, j, moi, toi);
   // Sujet et verbe accordés : « Maëlle fonde », « Tu fondes ».
   const s = (il, tu = `${il}s`) => `${q(ev.j, 'Tu')} ${ev.j === moi ? tu : il}`;
+  const hors = ev.special ? ' hors tour' : '';
   switch (ev.t) {
     case 'debut': return `${s('commence')} (tirage au sort).`;
     case 'des': return `${q(ev.j)} <span class="de-mini">${ev.des[0]}</span><span class="de-mini">${ev.des[1]}</span> = <b>${ev.total}</b>`;
@@ -45,10 +46,10 @@ export function phrase(e, ev, moi) {
     case 'defausse': return `${s('défausse')} ${lot(ev.cartes)}`;
     case 'voleur': return `${s('déplace')} le voleur.`;
     case 'vol': return `${s('vole')} ${ev.prive ? jetonRessource(ev.prive.ressource) : '1 carte'} à ${q(ev.cible, 'toi')}.`;
-    case 'route': return `${s('pose')} une route${ev.gratuit && ev.tour > 0 ? ' gratuite' : ''}.`;
-    case 'colonie': return `${s('fonde')} une colonie.`;
-    case 'ville': return `${s('bâtit', 'bâtis')} une ville.`;
-    case 'achatDev': return `${s('achète')} une carte développement${ev.prive ? ` : <b>${CARTES[ev.prive.type].nom}</b>` : ''}.`;
+    case 'route': return `${s('pose')} une route${ev.gratuit && ev.tour > 0 ? ' gratuite' : ''}${hors}.`;
+    case 'colonie': return `${s('fonde')} une colonie${hors}.`;
+    case 'ville': return `${s('bâtit', 'bâtis')} une ville${hors}.`;
+    case 'achatDev': return `${s('achète')} une carte développement${hors}${ev.prive ? ` : <b>${CARTES[ev.prive.type].nom}</b>` : ''}.`;
     case 'banque': return `${s('change')} ${jetonRessource(ev.donne, ev.nombre)} contre ${jetonRessource(ev.recoit, 1)} à la banque.`;
     case 'offre': return `${s('propose')} ${lot(ev.donne)} contre ${lot(ev.recoit)}`;
     case 'offreRefusee': return '<span class="note">Personne n’accepte.</span>';

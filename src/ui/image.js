@@ -23,7 +23,7 @@ export async function photographier(svg, bords, echelle) {
   svg.removeAttribute('class');
   // Une image ne voit pas la feuille de style de la page : on y recopie la police des numéros.
   const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-  style.textContent = `.numero{font-family:${getComputedStyle(document.documentElement).getPropertyValue('--texte')};font-weight:800;stroke-width:.9;letter-spacing:-.5px}`;
+  style.textContent = `.numero{font-family:${getComputedStyle(document.documentElement).getPropertyValue('--chiffres')};font-weight:800;stroke-width:.9;letter-spacing:-.5px}`;
   svg.prepend(style);
   try {
     const dessin = await charger(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));

@@ -3,7 +3,7 @@
 import { topologieDe } from '../plateau/generation.js';
 import { COULEURS_RESSOURCES, COULEURS_JOUEURS, pieceColonie, pieceVille, pieceVoleur, traitRoute, traceIcone } from './icones.js';
 import { pointsHex, dessinTuile, dessinJeton, objetsTuile, couleurSol, SABLE } from './tuiles.js';
-import { PENTE, colonie3d, ville3d, voleur3d, route3d, disque, gradins } from './relief.js';
+import { PENTE, colonie3d, ville3d, voleur3d, route3d, disque, gradins, coinsCadre } from './relief.js';
 import { accessoiresFixes, accessoiresMobiles, dessinPioche, dessinDes, lieux, pose } from './accessoires.js';
 import { photographier } from './image.js';
 import { creerCamera } from './camera.js';
@@ -17,8 +17,15 @@ const VERBES = { route: 'Route', colonie: 'Colonie', ville: 'Ville', voleur: 'Vo
 const BORDS = { large: [-680, -600, 1360, 1210], haut: [-680, -860, 1360, 1720] };
 const INCLINAISON = 15; // degrés de perspective ajoutés à la vue 3D, table comprise
 
-const hexaPlat = (r, dy = 0) => Array.from({ length: 6 }, (_, i) =>
-  `${(r * Math.cos((Math.PI / 3) * i)).toFixed(1)},${(r * Math.sin((Math.PI / 3) * i) + dy).toFixed(1)}`).join(' ');
+// Le dessin est réglé pour l'île de base, qui s'étend à 4 côtés de tuile du centre. Une île plus grande
+// pousse le cadre, la vue et les objets de la table d'autant ; `plus` et `f` disent de combien.
+export function agrandir(topo) {
+  const versPan = Math.max(...topo.sommets.map((s) => s.x * Math.cos(Math.PI / 6) + s.y / 2));
+  const versHaut = Math.max(...topo.sommets.map((s) => s.y));
+  const plus = { pan: Math.max(0, Math.round((versPan - 4) * S)), haut: Math.max(0, Math.round((versHaut - 4) * S)) };
+  return { plus, large: plus.pan / Math.cos(Math.PI / 6), haut: plus.haut };
+}
+const etendre = ([x, y, l, h], dl, dh) => [x - dl, y - dh, l + 2 * dl, h + 2 * dh];
 
 // Un port : deux passerelles et un jeton. Le symbole suffit, les taux sont dans la fenêtre d'échange.
 function dessinPort(topo, port, vue3d, taille) {
@@ -51,9 +58,14 @@ export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact
   const topo = topologieDe(etat.scenario);
   const { terrains, jetons, ports } = etat.plateau;
   const K = vue3d ? PENTE : 1;
+  const { plus, large, haut } = agrandir(topo);
+  const grande = plus.haut > 0;
+  const hexaPlat = (r) => coinsCadre(r, plus).map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  // Sur la grande île, tout est vu de plus loin : pièces, jetons et ports grossissent un peu sur petit écran.
+  const loupe = grande && compact ? 1.09 : 1;
   const formes = vue3d
-    ? { colonie: colonie3d, ville: ville3d, voleur: voleur3d, route: route3d, echelle: compact ? 1.14 : 0.98 }
-    : { colonie: pieceColonie, ville: pieceVille, voleur: pieceVoleur, route: traitRoute, echelle: compact ? 1.24 : 1.1 };
+    ? { colonie: colonie3d, ville: ville3d, voleur: voleur3d, route: route3d, echelle: (compact ? 1.14 : 0.98) * loupe }
+    : { colonie: pieceColonie, ville: pieceVille, voleur: pieceVoleur, route: traitRoute, echelle: (compact ? 1.24 : 1.1) * loupe };
   const xy = (p, dy = 0) => `translate(${(p.x * S).toFixed(1)} ${(p.y * S * K + dy).toFixed(1)})`;
   const aPlat = vue3d ? `scale(1 ${PENTE})` : '';
   const plan = (contenu, dy = 0) => (vue3d ? `<g transform="translate(0 ${dy}) ${aPlat}">${contenu}</g>` : contenu);
@@ -63,19 +75,19 @@ export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact
   const plage = (c) => silhouette(100, `fill="${c}" stroke="${c}" stroke-width="24" stroke-linejoin="round"`);
   const mer = `<polygon points="${hexaPlat(554)}" fill="url(#mer)"/>`;
 
-  const socle = `<g data-c="accessoires"></g>${vue3d ? `${gradins()}
+  const socle = `<g data-c="accessoires"></g>${vue3d ? `${gradins(plus)}
     ${plan(`<polygon points="${hexaPlat(564)}" fill="#e2cc9c" stroke="#7b5a2e" stroke-width="3" stroke-linejoin="round"/>${mer}`)}`
     : `<polygon points="${hexaPlat(566)}" fill="#e2cc9c" stroke="#7b5a2e" stroke-width="5" stroke-linejoin="round" filter="url(#ombre)"/>${mer}`}`;
   const cotes = vue3d ? `${plan(rivage, 1)}${plan(plage('#8f6c3c'), 0)}${plan(plage(SABLE.tranche), -3)}${plan(plage(SABLE.clair), -7)}` : `${rivage}${plage(SABLE.clair)}`;
   // En 3D, tout ce qui repose sur l'île est surélevé de l'épaisseur des tuiles.
   const NIVEAU = vue3d ? -7 : 0;
-  const GRAND = compact ? 1.16 : 1; // jetons agrandis sur petit écran
+  const GRAND = compact ? 1.16 * loupe : 1; // jetons agrandis sur petit écran
 
   const pion = (h) => (vue3d ? disque(29, 2.5, '#b39a63', dessinJeton(jetons[h.id])) : `<circle cx="1" cy="2.500" r="30" fill="#0003"/>${dessinJeton(jetons[h.id])}`);
   const auJeton = (h, contenu) => `<g transform="translate(${(h.x * S).toFixed(1)} ${(h.y * S * K - (vue3d ? 3 : 0)).toFixed(1)}) scale(${GRAND})">${contenu}</g>`;
 
   // Des calques superposés : le décor, figé en image dès qu'il ne bouge plus, puis ce qui change.
-  const VUE = vue3d ? (compact ? [-600, -470, 1200, 980] : [-590, -480, 1180, 1000]) : (compact ? [-572, -500, 1144, 1000] : [-578, -508, 1156, 1016]);
+  const VUE = etendre(vue3d ? (compact ? [-600, -470, 1200, 980] : [-590, -480, 1180, 1000]) : (compact ? [-572, -500, 1144, 1000] : [-578, -508, 1156, 1016]), large, haut * K);
   const calque = (nom, contenu) => `<svg class="calque ${nom}" viewBox="${VUE.join(' ')}">${contenu}</svg>`;
   const surIle = (contenu) => `<g transform="translate(0 ${NIVEAU})">${contenu}</g>`;
   conteneur.classList.toggle('vue3d', vue3d);
@@ -85,7 +97,7 @@ export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact
       <filter id="flou" x="-10%" y="-10%" width="120%" height="125%"><feGaussianBlur stdDeviation="13"/></filter>
     </defs><g data-c="socle">${socle}</g>
     <g data-c="ile"><g data-c="rivage">${cotes}</g>${surIle(`<g data-c="tuiles">${plan(topo.hexes.map((h) => `<g transform="${brut(h)}"><g class="tuile" data-hex="${h.id}">${dessinTuile(terrains[h.id], h.id)}</g></g>`).join(''))}</g>
-      <g data-c="ports" transform="translate(0 ${-NIVEAU / 2})">${ports.map((p) => dessinPort(topo, p, vue3d, compact ? 1.2 : 1)).join('')}</g>
+      <g data-c="ports" transform="translate(0 ${-NIVEAU / 2})">${ports.map((p) => dessinPort(topo, p, vue3d, (compact ? 1.2 : 1) * loupe)).join('')}</g>
       <g data-c="reliefs">${topo.hexes.flatMap((h) => objetsTuile(terrains[h.id], h.id).map((o) => ({ x: h.x * S + o.x, y: (h.y * S + o.y) * K, svg: o.svg })))
     .sort((a, b) => a.y - b.y).map((o) => `<g transform="translate(${o.x.toFixed(1)} ${o.y.toFixed(1)})">${o.svg}</g>`).join('')}</g>
       <g data-c="jetons">${topo.hexes.filter((h) => jetons[h.id]).map((h) => auJeton(h, `<g class="jeton">${pion(h)}</g>`)).join('')}</g>`)}</g>`)}
@@ -108,12 +120,13 @@ export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact
 
   let enEntree = false; // les tuiles arrivent encore : seul le socle peut être figé
   let copie = 0;
-  let bords = BORDS.large;
+  const bordsDe = (nom) => etendre(BORDS[nom], large, haut);
+  let bords = bordsDe('large');
   // Les objets de la table vont là où l'écran laisse de la place.
   function rangerTable() {
     const demi = (conteneur.clientHeight / 2) / Math.min(conteneur.clientWidth / VUE[2], conteneur.clientHeight / VUE[3]);
-    const { places: l, haut } = lieux(vue3d, demi, compact && conteneur.clientWidth > conteneur.clientHeight * 1.3);
-    bords = haut ? BORDS.haut : BORDS.large;
+    const { places: l, haut: debout } = lieux(vue3d, demi, compact && conteneur.clientWidth > conteneur.clientHeight * 1.3, { plus, large, haut: haut * K });
+    bords = bordsDe(debout ? 'haut' : 'large');
     couche.accessoires.innerHTML = accessoiresFixes(vue3d, l);
     couche.pioche.setAttribute('transform', pose(l.pioche));
     couche.desTable.setAttribute('transform', pose(l.des));
@@ -297,7 +310,7 @@ export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact
     // Rapproche la pièce que l'humain vient de choisir, sans qu'elle bouge sous son curseur.
     approcher(ms) {
       if (!centreFantome) return;
-      camera.approcher(centreFantome.x * S, centreFantome.y * S * K, ms, compact ? 2 : 1.6, 44);
+      camera.approcher(centreFantome.x * S, centreFantome.y * S * K, ms, (compact ? 2 : 1.6) * (grande ? 1.15 : 1), 44);
     },
 
     maj(e, cibles, fantome) {
