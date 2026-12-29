@@ -59,7 +59,7 @@ const enLigne = page({
   web: 'oui', source: `musique.m4a?v=${cleMusique}`, musique: '',
   entete: `<link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icone-180.png">
-<meta name="description" content="Jeu de plateau de colonisation d'une île, contre deux ou trois bots.">
+<meta name="description" content="Jeu de plateau : bâtis ton île ou prends la mer, seul contre deux à cinq bots.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">

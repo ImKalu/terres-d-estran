@@ -11,7 +11,14 @@ export function actionDeSecours(e, j) {
   switch (e.phase) {
     case 'placementColonie': return { type: 'construireColonie', joueur: j, sommet: L.sommetsColonie(e, j)[0] };
     case 'placementRoute':
-    case 'routesGratuites': return { type: 'construireRoute', joueur: j, arete: L.aretesRoute(e, j)[0] };
+    case 'routesGratuites': {
+      const a = e.joueurs[j].pieces.route > 0 ? L.aretesRoute(e, j)[0] : undefined;
+      return a !== undefined ? { type: 'construireRoute', joueur: j, arete: a } : { type: 'construireBateau', joueur: j, arete: L.aretesBateau(e, j)[0] };
+    }
+    case 'or': {
+      const dispo = RESSOURCES.flatMap((r) => Array(e.banque[r]).fill(r));
+      return { type: 'choisirOr', joueur: j, ressources: dispo.slice(0, e.or[0].n) };
+    }
     case 'lancer': return { type: 'lancer', joueur: j };
     case 'defausse': {
       const cartes = {};
@@ -31,7 +38,7 @@ export function actionDeSecours(e, j) {
   }
 }
 
-// `compteur` est un objet { tour, actions } conservé par l'appelant. Une construction spéciale compte à part.
+// `compteur` est un objet { tour, actions } conservé par l'appelant. Un tour jumelé compte à part.
 export function jouerBot(etat, j, niveau, alea, compteur, decideur = decider) {
   const tour = etat.phase === 'construction' ? `${etat.tour}+${j}` : etat.tour;
   if (compteur.tour !== tour) { compteur.tour = tour; compteur.actions = 0; }

@@ -13,7 +13,9 @@ export function estimerMains(vue) {
       case 'production':
         for (const [j, lot] of Object.entries(ev.gains)) bouger(Number(j), lot, 1);
         break;
+      case 'or': bouger(ev.j, ev.lot, 1); break;
       case 'route':
+      case 'bateau':
       case 'colonie':
         if (!ev.gratuit) bouger(ev.j, COUTS[ev.t], -1);
         break;

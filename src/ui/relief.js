@@ -1,6 +1,6 @@
 // Petit moteur de relief pour la vue 3D légère : des solides simples, vus de face et d'en haut,
 // projetés puis dessinés en SVG. Axe x vers la droite, y vers le joueur, z vers le haut.
-import { pieceVoleur } from './icones.js';
+import { pieceVoleur, piecePirate } from './icones.js';
 
 export const PENTE = 0.9; // le sol paraît aplati d'autant
 const HAUTEUR = 0.436; // un objet dressé paraît réduit d'autant (sinus du même angle)
@@ -51,7 +51,7 @@ export function boite(w, d, h, couleur, z = 0, dessus = couleur) {
   ];
 }
 // Toit à deux pans, faîtage selon x, avec un petit débord.
-function toit(w, d, h, couleur, z) {
+export function toit(w, d, h, couleur, z) {
   const [a, b, t] = [w / 2 + 2, d / 2 + 2.5, z + h];
   return [
     { couleur, pts: [[-a, b, z], [a, b, z], [a, 0, t], [-a, 0, t]] },
@@ -60,17 +60,17 @@ function toit(w, d, h, couleur, z) {
     { couleur, pts: [[-a, -b, z], [-a, b, z], [-a, 0, t]] },
   ];
 }
-function pointe(w, h, couleur, z) {
+export function pointe(w, h, couleur, z) {
   const a = w / 2 + 2;
   const s = [0, 0, z + h];
   const c = [[-a, -a, z], [a, -a, z], [a, a, z], [-a, a, z]];
   return c.map((p, i) => ({ couleur, pts: [p, c[(i + 1) % 4], s] }));
 }
 
-const ombre = (rx, ry, x = 5, y = 3) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#000" opacity=".3"/>`;
-const porte = (l, h) => (f, p) => (f.nom !== 'avant' ? '' : `<polygon points="${liste([[-l, f.pts[0][1], 0], [l, f.pts[0][1], 0], [l, f.pts[0][1], h], [-l, f.pts[0][1], h]].map(p))}" fill="#1d1712" opacity=".72"/>`);
-const fenetres = (hauteurs) => (f, p) => (f.nom !== 'avant' ? '' : hauteurs.map((z) =>
-  `<polygon points="${liste([[-3.5, f.pts[0][1], z], [3.5, f.pts[0][1], z], [3.5, f.pts[0][1], z + 13], [-3.5, f.pts[0][1], z + 13]].map(p))}" fill="#ffe7a0" stroke="#1d1712" stroke-width="1"/>`).join(''));
+export const ombre = (rx, ry, x = 5, y = 3) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#000" opacity=".3"/>`;
+export const porte = (l, h, z = 0) => (f, p) => (f.nom !== 'avant' ? '' : `<polygon points="${liste([[-l, f.pts[0][1], z], [l, f.pts[0][1], z], [l, f.pts[0][1], h], [-l, f.pts[0][1], h]].map(p))}" fill="#1d1712" opacity=".72"/>`);
+export const fenetres = (hauteurs, h = 13) => (f, p) => (f.nom !== 'avant' ? '' : hauteurs.map((z) =>
+  `<polygon points="${liste([[-3.5, f.pts[0][1], z], [3.5, f.pts[0][1], z], [3.5, f.pts[0][1], z + h], [-3.5, f.pts[0][1], z + h]].map(p))}" fill="#ffe7a0" stroke="#1d1712" stroke-width="1"/>`).join(''));
 
 const LACET = -0.5; // bâtiments plus hauts que nature : vus d'en haut, ils paraîtraient plats
 export const colonie3d = (c) => ombre(27, 14)
@@ -82,6 +82,8 @@ export const ville3d = (c) => ombre(38, 19)
   + solide(boite(28, 23, 23, c.base), { lacet: LACET, x: -12, y: 7, detail: porte(4.5, 15) })
   + solide(toit(28, 23, 19, c.clair, 23), { lacet: LACET, x: -12, y: 7 });
 export const voleur3d = `${ombre(25, 11, 4, 2)}<g transform="translate(0 -25)">${pieceVoleur}</g>`;
+
+export const pirate3d = `<ellipse cx="3" cy="4" rx="29" ry="11" fill="#fff" opacity=".35"/><g transform="translate(0 -22)">${piecePirate}</g>`;
 
 export function route3d(x1, y1, x2, y2, c, z = 0) {
   const angle = Math.atan2(y2 - y1, x2 - x1);
@@ -136,7 +138,12 @@ const COS30 = Math.cos(Math.PI / 6);
 // Le cadre est un hexagone couché. Sur la grande île, ses pans inclinés reculent de plus.pan et ses bords
 // du haut et du bas de plus.haut ; pour l'île de base, tout est à zéro et l'hexagone est régulier.
 export const PLUS_ZERO = { pan: 0, haut: 0 };
+// Sur un écran en hauteur, l'archipel des Marins est couché sur le côté : plus.debout échange les deux axes.
 export function coinsCadre(rayon, plus = PLUS_ZERO) {
+  const coins = coinsCouches(rayon, plus);
+  return plus.debout ? coins.map(([x, y]) => [y, x]) : coins;
+}
+function coinsCouches(rayon, plus) {
   const [pan, haut] = [rayon * COS30 + plus.pan, rayon * COS30 + plus.haut];
   const [cote, coin] = [pan / COS30, (pan - haut / 2) / COS30];
   return [[cote, 0], [coin, haut], [-coin, haut], [-cote, 0], [-coin, -haut], [coin, -haut]];
@@ -145,7 +152,7 @@ export function coinsCadre(rayon, plus = PLUS_ZERO) {
 // Contour du cadre aux coins adoucis, avec de légères ondulations de courbe de niveau.
 function contour(rayon, ondulation, phase, plus) {
   const n = 180;
-  const coins = coinsCadre(rayon, plus).map(([x, y]) => [Math.atan2(y, x), Math.hypot(x, y)]);
+  const coins = coinsCouches(rayon, plus).map(([x, y]) => [Math.atan2(y, x), Math.hypot(x, y)]);
   const pans = [30, 90, 150, 210, 270, 330].map((d) => [(d * Math.PI) / 180, rayon * COS30 + (d % 180 === 90 ? plus.haut : plus.pan)]);
   return Array.from({ length: n }, (_, i) => {
     const a = (Math.PI * 2 * i) / n;
@@ -153,7 +160,8 @@ function contour(rayon, ondulation, phase, plus) {
     const coinProche = coins.reduce((m, c) => (Math.cos(a - c[0]) > Math.cos(a - m[0]) ? c : m));
     const r = Math.min(droit, coinProche[1] * 0.975)
       + ondulation * (0.5 * Math.sin(5 * a + phase) + 0.32 * Math.sin(11 * a + phase * 2.3) + 0.18 * Math.sin(23 * a + phase * 4));
-    return [r * Math.cos(a), r * Math.sin(a) * PENTE];
+    const [x, y] = [r * Math.cos(a), r * Math.sin(a)];
+    return plus.debout ? [y, x * PENTE] : [x, y * PENTE];
   });
 }
 // Fines couches de bois superposées, comme une carte topographique : chaque couche déborde

@@ -8,8 +8,8 @@ import { longueurRoute } from '../moteur/routes.js';
 import { NIVEAUX } from './niveaux.js';
 import { estimerMains } from './suivi.js';
 import {
-  chances, production, poidsRessources, valeurSommet, attente, additionner, soustraire, multiplier,
-  accessibles, menace, lassitude, prolongement,
+  chances, production, poidsRessources, valeurSommet, attente, additionner, soustraire,
+  accessibles, ileNouvelle, menace, lassitude, prolongement,
 } from './evaluation.js';
 
 const meilleur = (liste, note) => {
@@ -33,7 +33,7 @@ function contexte(vue, j, nomNiveau, alea) {
     poids: poidsRessources(vue),
     adversaires: vue.joueurs.map((p) => p.id).filter((id) => id !== j),
   };
-  ctx.prodTotale = Math.max(0.2, taille(ctx.prod));
+  ctx.prodTotale = Math.max(0.2, taille(ctx.prod) + ctx.prod.or);
   return ctx;
 }
 
@@ -47,10 +47,17 @@ function flou(ctx, cle) {
   h ^= h >>> 15;
   return Math.max(0.05, 1 + ctx.niveau.bruit * (((h >>> 0) % 2001) / 1000 - 1));
 }
+// Une étape du chemin, { arete, objet }, devient une action ; un chemin, un coût. Les premières voies peuvent être offertes.
+const poser = (ctx, { arete, objet }) => ({ type: objet === 'bateau' ? 'construireBateau' : 'construireRoute', joueur: ctx.j, arete });
+const coutVoies = (etapes, gratuites) => additionner(...etapes.slice(gratuites).map((x) => COUTS[x.objet]));
+const assezDePieces = (moi, etapes) => ['route', 'bateau'].every((o) => etapes.filter((x) => x.objet === o).length <= (moi.pieces[o] || 0));
+
 const hasardDuTour = (ctx, cle) => (flou({ ...ctx, niveau: { bruit: 0.9 } }, cle) - 0.1) / 1.8;
 
 const enDanger = (ctx, k) =>
   L.pointsPublics(ctx.vue, k) >= ctx.vue.objectif - ctx.niveau.prudence;
+
+const PORTEE_MARINS = 5; // une île se trouve à deux, trois ou quatre bateaux de la côte
 
 // ---------------------------------------------------------------- objectifs
 
@@ -81,9 +88,11 @@ function objectifs(ctx) {
   if (moi.pieces.colonie > 0) {
     const rivaux = niveau.anticipation > 0
       ? ctx.adversaires.map((k) => [k, accessibles(vue, k, 1)]) : [];
-    for (const [s, routes] of accessibles(vue, j, 3)) {
-      if (!L.distanceRespectee(vue, s) || routes.length > moi.pieces.route) continue;
-      let v = pv + valeurSommet(ctx, s) * parChance;
+    const { prime = 0 } = SCENARIOS[vue.scenario];
+    for (const [s, routes] of accessibles(vue, j, prime ? PORTEE_MARINS : 3)) {
+      if (!L.distanceRespectee(vue, s) || !assezDePieces(moi, routes) || L.ileDe(vue, s) === null) continue;
+      const bonus = prime && ileNouvelle(vue, j, s) ? prime : 0;
+      let v = pv * (1 + bonus) + valeurSommet(ctx, s) * parChance;
       const concurrents = rivaux.filter(([, acces]) => acces.has(s)).length;
       if (concurrents) v *= 1 + niveau.anticipation * (routes.length <= 1 ? 0.2 : -0.3);
       v *= 0.9 ** routes.length;
@@ -92,40 +101,38 @@ function objectifs(ctx) {
         for (const k of ctx.adversaires) {
           if (vue.joueurs[k].longueur < MIN_ROUTE_LONGUE) continue;
           if (t.sommets[s].aretes.filter((a) => vue.routes[a] === k).length < 2) continue;
-          const l = longueurRoute(t, vue.routes, { ...vue.batiments, [s]: { j, t: 'colonie' } }, k);
+          const l = longueurRoute(t, vue.routes, { ...vue.batiments, [s]: { j, t: 'colonie' } }, k, vue.bateaux);
           if (l < vue.joueurs[k].longueur) {
             v += niveau.anticipation * (vue.routeLongue === k ? 1.2 : 0.4) * Math.min(2, menace(vue, k));
           }
         }
       }
-      const aPayer = Math.max(0, routes.length - gratuites);
       ajouter({
-        type: 'colonie', lieu: s, routes, valeur: v,
-        cout: additionner(COUTS.colonie, multiplier(COUTS.route, aPayer)),
-      }, 1);
+        type: 'colonie', lieu: s, routes, valeur: v, cout: additionner(COUTS.colonie, coutVoies(routes, gratuites)),
+      }, 1 + bonus);
     }
   }
 
-  if (moi.pieces.route > 0) {
+  if (moi.pieces.route > 0 || moi.pieces.bateau > 0) {
     const tenant = vue.routeLongue;
     const rival = Math.max(0, ...ctx.adversaires.map((k) => vue.joueurs[k].longueur));
     if (tenant !== j) {
       const cible = Math.max(MIN_ROUTE_LONGUE, rival + 1);
       const n = cible - moi.longueur;
-      if (n >= 1 && n <= 3 && n <= moi.pieces.route) {
+      if (n >= 1 && n <= 3) {
         const p = prolongement(vue, j, n);
-        if (p.longueur >= cible) {
+        if (p.longueur >= cible && assezDePieces(moi, p.suite)) {
           const vol = tenant !== null ? 0.5 * Math.min(2, menace(vue, tenant)) : 0;
           ajouter({
             type: 'longue', lieu: '', routes: p.suite, valeur: 1.6 * pv + vol,
-            cout: multiplier(COUTS.route, Math.max(0, p.suite.length - gratuites)),
+            cout: coutVoies(p.suite, gratuites),
           }, 2);
         }
       }
     } else if (niveau.anticipation === 1 && rival >= moi.longueur) {
       const p = prolongement(vue, j, 1);
-      if (p.longueur > moi.longueur) {
-        ajouter({ type: 'longue', lieu: 'defense', routes: p.suite, valeur: 0.6, cout: COUTS.route }, 0);
+      if (p.longueur > moi.longueur && assezDePieces(moi, p.suite)) {
+        ajouter({ type: 'longue', lieu: 'defense', routes: p.suite, valeur: 0.6, cout: coutVoies(p.suite, 0) }, 0);
       }
     }
   }
@@ -180,7 +187,7 @@ function agir(ctx, o) {
   const { vue, j, main } = ctx;
   if (o.routes.length && L.refusDev(vue, j, 'routes') === null) return { type: 'jouerRoutes', joueur: j };
   if (!contient(main, o.cout)) return echangeBanqueUtile(ctx, o);
-  if (o.routes.length) return { type: 'construireRoute', joueur: j, arete: o.routes[0] };
+  if (o.routes.length) return poser(ctx, o.routes[0]);
   if (o.type === 'colonie') return { type: 'construireColonie', joueur: j, sommet: o.lieu };
   if (o.type === 'ville') return { type: 'construireVille', joueur: j, sommet: o.lieu };
   if (o.type === 'dev') return { type: 'acheterDev', joueur: j };
@@ -213,48 +220,71 @@ function occasion(ctx, but, autres) {
   return null;
 }
 // Première route d'un projet de colonie : la poser tôt réserve l'emplacement.
-const routeEnAvance = ({ main, niveau, j }, but) => (but.type === 'colonie' && but.routes.length && but.T <= niveau.avance && contient(main, COUTS.route)
-  ? { type: 'construireRoute', joueur: j, arete: but.routes[0] } : null);
+const routeEnAvance = (ctx, but) => (but.type === 'colonie' && but.routes.length && but.T <= ctx.niveau.avance && contient(ctx.main, COUTS[but.routes[0].objet])
+  ? poser(ctx, but.routes[0]) : null);
 const distraitPour = (ctx, but) => ctx.niveau.distraction > 0 && but.valeur < 20
   && hasardDuTour(ctx, 'distraction') < ctx.niveau.distraction;
 
-// Construction spéciale, entre deux tours : seulement ce que la main permet, sans échange ni carte jouée.
-function jouerConstruction(ctx) {
-  const { main, j } = ctx;
-  const passer = { type: 'passer', joueur: j };
-  const classes = classer(ctx, objectifs(ctx), main);
-  const but = classes[0];
-  if (!but || distraitPour(ctx, but)) return passer;
-  if (contient(main, but.cout)) return agir(ctx, but) || passer;
-  return routeEnAvance(ctx, but) || occasion(ctx, but, classes.slice(1)) || passer;
+// Un bateau qui ne sert plus se déplace gratuitement : s'il rapproche du but, autant en profiter.
+function bateauDeplace(ctx, but) {
+  const { vue, j } = ctx;
+  if (but.type !== 'colonie' || but.routes[0]?.objet !== 'bateau') return null;
+  const vers = but.routes[0].arete;
+  for (const de of L.bateauxMobiles(vue, j)) {
+    if (!L.destinationsBateau(vue, j, de).includes(vers)) continue;
+    const { [de]: _r, ...routes } = vue.routes;
+    const { [de]: _b, ...bateaux } = vue.bateaux;
+    const apres = { ...vue, routes: { ...routes, [vers]: j }, bateaux: { ...bateaux, [vers]: 0 } };
+    const chemin = accessibles(apres, j, PORTEE_MARINS).get(but.lieu);
+    if (!chemin || chemin.length >= but.routes.length) continue;
+    const garde = vue.routeLongue !== j || longueurRoute(L.topo(vue), apres.routes, vue.batiments, j, apres.bateaux) >= vue.joueurs[j].longueur;
+    if (garde) return { type: 'deplacerBateau', joueur: j, de, vers };
+  }
+  return null;
 }
 
+// Personne ne garde longtemps une main trop pleine : le 7 en prendrait la moitié, et la banque se viderait.
+// On achète ce qu'on peut, sinon on change son plus gros tas contre la ressource la plus utile.
+function viderMain(ctx, but, classes) {
+  const { vue, j, main, taux, niveau } = ctx;
+  if (taille(main) <= niveau.pleine) return null;
+  for (const o of classes) {
+    if (o.valeur < 0.15 || !contient(main, o.cout)) continue;
+    const a = agir(ctx, o);
+    if (a) return a;
+  }
+  const garder = but?.cout || {};
+  const donne = meilleur(RESSOURCES.filter((r) => main[r] - (garder[r] || 0) >= taux[r]), (r) => (main[r] - (garder[r] || 0)) / taux[r]);
+  const recoit = meilleur(RESSOURCES.filter((r) => r !== donne && vue.banque[r] > 0), (r) => Math.max(0, (garder[r] || 0) - main[r]) * 10 - main[r] + ctx.poids[r]);
+  return donne && recoit ? { type: 'echangerBanque', joueur: j, donne, recoit } : null;
+}
+
+// Un tour, ou un tour jumelé : tout pareil, sauf qu'on n'y propose rien aux autres joueurs.
 function jouerPrincipal(ctx) {
   const { vue, j, main, niveau } = ctx;
-  const fin = { type: 'finTour', joueur: j };
+  const jumele = vue.phase === 'construction';
+  const fin = { type: jumele ? 'passer' : 'finTour', joueur: j };
   const objs = objectifs(ctx);
   const classes = classer(ctx, objs, main);
   const but = classes[0];
 
   const carte = jouerCarte(ctx, but, objs);
   if (carte) return carte;
-  if (!but) return fin;
-  if (distraitPour(ctx, but)) return fin;
+  if (!but) return viderMain(ctx, but, classes) || fin;
+  // Même distrait, on ne passe pas son tour avec dix cartes en main.
+  if (distraitPour(ctx, but)) return (taille(main) >= 10 && viderMain(ctx, but, classes)) || fin;
 
+  const voile = niveau.anticipation > 0 && bateauDeplace(ctx, but);
+  if (voile) return voile;
   if (but.T === 0) {
     const a = agir(ctx, but);
     if (a) return a;
   }
   const petite = routeEnAvance(ctx, but) || occasion(ctx, but, classes.slice(1));
   if (petite) return petite;
-  const offre = proposer(ctx, but);
+  const offre = !jumele && proposer(ctx, but);
   if (offre) return offre;
-  // Trop de cartes : autant convertir un surplus avant qu'un 7 ne tombe.
-  if (taille(main) > 7 && niveau.bruit < 0.5) {
-    const a = echangeBanqueUtile(ctx, but);
-    if (a) return a;
-  }
-  return fin;
+  return viderMain(ctx, but, classes) || fin;
 }
 
 // ---------------------------------------------------------------- cartes développement
@@ -322,10 +352,10 @@ function jouerCarte(ctx, but, objs) {
 function poserRouteGratuite(ctx) {
   const { vue, j } = ctx;
   const projets = classer(ctx, objectifs(ctx).filter((o) => o.routes.length), ctx.main);
-  const legales = L.aretesRoute(vue, j);
-  const arete = projets.map((o) => o.routes[0]).find((a) => legales.includes(a))
-    ?? prolongement(vue, j, 1).suite[0] ?? legales[0];
-  return { type: 'construireRoute', joueur: j, arete };
+  const legales = { route: ctx.moi.pieces.route > 0 ? L.aretesRoute(vue, j) : [], bateau: ctx.moi.pieces.bateau > 0 ? L.aretesBateau(vue, j) : [] };
+  const permise = (x) => legales[x.objet].includes(x.arete);
+  return poser(ctx, projets.map((o) => o.routes[0]).find(permise) ?? prolongement(vue, j, 1).suite.find(permise)
+    ?? (legales.route.length ? { arete: legales.route[0], objet: 'route' } : { arete: legales.bateau[0], objet: 'bateau' }));
 }
 
 // ---------------------------------------------------------------- échanges
@@ -414,9 +444,17 @@ function deplacerVoleur(ctx) {
   const { vue, j, niveau, alea } = ctx;
   const t = L.topo(vue);
   const fatigue = lassitude(vue, j);
-  const note = (h) => {
+  const mesBateaux = (h) => t.hexes[h].aretes.filter((a) => vue.routes[a] === j && vue.bateaux[a] !== undefined).length;
+  const notePirate = (h) => {
+    const touches = L.victimesPirate(vue, j, h);
+    const vole = touches.reduce((m, k) => Math.max(m, 1.5 * menace(vue, k) * fatigue[k]), 0);
+    const gene = touches.reduce((s, k) => s + niveau.pirate * menace(vue, k) * fatigue[k], 0);
+    return vole + gene + (vue.pirate !== null ? 1.2 * Math.min(2, mesBateaux(vue.pirate)) : 0) - 2 * mesBateaux(h);
+  };
+  const victimes = new Set();
+  const blocage = (h) => { // ce que perdent les autres, moins ce que je perds
     let v = 0;
-    const victimes = new Set();
+    victimes.clear();
     for (const s of t.hexes[h].sommets) {
       const b = vue.batiments[s];
       if (!b) continue;
@@ -427,10 +465,18 @@ function deplacerVoleur(ctx) {
         if (vue.joueurs[b.j].nbCartes > 0) victimes.add(b.j);
       }
     }
+    return v;
+  };
+  const note = (h) => {
+    let v = blocage(h);
     for (const k of victimes) v += 1.5 * menace(vue, k) * fatigue[k];
     return v * (1 + niveau.bruit * (alea.reel() - 0.5) * 2) + alea.reel() * 0.01;
   };
-  return { type: 'deplacerVoleur', joueur: j, hex: meilleur(L.hexesVoleur(vue), note) };
+  const hex = meilleur(L.hexesVoleur(vue), note);
+  // Déplacer le pirate laisse le voleur où il est : c'est le bon choix quand il gêne déjà les bonnes personnes.
+  const large = L.marins(vue) ? meilleur(L.hexesPirate(vue).filter((h) => L.victimesPirate(vue, j, h).length || mesBateaux(vue.pirate)), notePirate) : null;
+  if (large !== null && notePirate(large) > note(hex) - blocage(vue.voleur)) return { type: 'deplacerPirate', joueur: j, hex: large };
+  return { type: 'deplacerVoleur', joueur: j, hex };
 }
 
 function voler(ctx) {
@@ -450,7 +496,39 @@ function voler(ctx) {
   return { type: 'voler', joueur: j, cible: meilleur(vue.victimes, note) };
 }
 
+// Une carte au choix par colonie au bord de l'or : celles qui rapprochent le plus du prochain objectif.
+function choisirOr(ctx) {
+  const { vue, j } = ctx;
+  const objs = objectifs(ctx);
+  const choix = [];
+  let main = { ...ctx.main };
+  for (let i = 0; i < Math.min(vue.or[0].n, taille(vue.banque)); i++) {
+    const possibles = RESSOURCES.filter((r) => vue.banque[r] > choix.filter((x) => x === r).length);
+    const r = meilleur(possibles, (x) => utilite(ctx, objs, { ...main, [x]: main[x] + 1 }) * flou(ctx, `or${x}`));
+    choix.push(r);
+    main = { ...main, [r]: main[r] + 1 };
+  }
+  return { type: 'choisirOr', joueur: j, ressources: choix };
+}
+
 // ---------------------------------------------------------------- mise en place
+
+// Marins : ce que vaut le large depuis un sommet de la côte, d'après la meilleure place d'une petite île à portée.
+const PRIME_EN_CHANCES = 7; // deux points de victoire, en équivalent chances sur 36
+function valeurDuLarge(ctx, depart, bateaux) {
+  const { vue, j } = ctx;
+  const seul = { ...vue, batiments: { ...vue.batiments, [depart]: { j, t: 'colonie' } }, routes: {}, bateaux: {} };
+  for (const [a, k] of Object.entries(vue.routes)) if (k !== j) seul.routes[a] = k;
+  for (const [s, b] of Object.entries(vue.batiments)) if (b.j === j) delete seul.batiments[s];
+  seul.batiments[depart] = { j, t: 'colonie' };
+  for (const a of bateaux) { seul.routes[a] = j; seul.bateaux[a] = 0; }
+  let mieux = 0;
+  for (const [s, etapes] of accessibles(seul, j, 4)) {
+    if (!(L.ileDe(vue, s) > 0) || !L.distanceRespectee(vue, s) || etapes.some((x) => x.objet !== 'bateau')) continue;
+    mieux = Math.max(mieux, (valeurSommet(ctx, s) + PRIME_EN_CHANCES) * 0.8 ** etapes.length);
+  }
+  return mieux;
+}
 
 function placerColonie(ctx) {
   const { vue, j, niveau, alea } = ctx;
@@ -469,6 +547,7 @@ function placerColonie(ctx) {
         .filter((y) => y !== x && base.has(y)).map((y) => base.get(y)).sort((a, b) => b - a);
       v += niveau.anticipation * 0.08 * ((suites[0] || 0) + (suites[1] || 0));
     }
+    if (L.marins(vue)) v += niveau.large * valeurDuLarge(ctx, x, []);
     return v * (1 + niveau.bruit * 0.6 * (alea.reel() - 0.5)) + alea.reel() * 0.01;
   });
   return { type: 'construireColonie', joueur: j, sommet: s };
@@ -478,13 +557,16 @@ function placerRoute(ctx) {
   const { vue, j, niveau, alea } = ctx;
   const t = L.topo(vue);
   const depart = vue.placement.dernierSommet;
-  const arete = meilleur(L.aretesRoute(vue, j), (a) => {
+  const aTerre = (a) => {
     const v = autreBout(t.aretes[a], depart);
-    const suites = t.sommets[v].voisins.filter((s) => s !== depart && L.distanceRespectee(vue, s));
-    const note = Math.max(0, ...suites.map((s) => valeurSommet(ctx, s))) + 0.1 * suites.length;
+    const suites = t.sommets[v].voisins.filter((s) => s !== depart && L.distanceRespectee(vue, s) && L.ileDe(vue, s) !== null);
+    return Math.max(0, ...suites.map((s) => valeurSommet(ctx, s))) + 0.1 * suites.length;
+  };
+  const choix = [...L.aretesRoute(vue, j).map((arete) => ({ arete, objet: 'route' })), ...L.aretesBateau(vue, j).map((arete) => ({ arete, objet: 'bateau' }))];
+  return poser(ctx, meilleur(choix, ({ arete, objet }) => {
+    const note = objet === 'route' ? aTerre(arete) : valeurDuLarge(ctx, depart, [arete]);
     return note * (1 + niveau.bruit * (alea.reel() - 0.5)) + alea.reel() * 0.01;
-  });
-  return { type: 'construireRoute', joueur: j, arete };
+  }));
 }
 
 // ---------------------------------------------------------------- entrée principale
@@ -502,8 +584,9 @@ export function decider(vue, j, nomNiveau, alea) {
     case 'vol': return voler(ctx);
     case 'routesGratuites': return poserRouteGratuite(ctx);
     case 'echange': return vue.offre.de === j ? conclure(ctx) : repondre(ctx);
-    case 'principal': return jouerPrincipal(ctx);
-    case 'construction': return jouerConstruction(ctx);
+    case 'or': return choisirOr(ctx);
+    case 'principal':
+    case 'construction': return jouerPrincipal(ctx);
     default: throw new Error(`Phase inattendue : ${vue.phase}`);
   }
 }

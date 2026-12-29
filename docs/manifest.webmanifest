@@ -1,7 +1,7 @@
 {
   "name": "Terres d'Estran",
   "short_name": "Estran",
-  "description": "Jeu de plateau de colonisation d'une île, contre deux ou trois bots.",
+  "description": "Jeu de plateau : bâtis ton île ou prends la mer, seul contre deux à cinq bots.",
   "lang": "fr",
   "id": "./",
   "start_url": "./",

@@ -12,7 +12,7 @@ export function statistiques(journal, nbJoueurs) {
     // Les parties sauvegardées avant l'ajout de cette mesure n'ont pas ce champ.
     for (const [j, lot] of Object.entries(ev.bloque || {})) {
       joueurs[j].blocages += 1;
-      joueurs[j].cartesPerdues += taille(lot);
+      joueurs[j].cartesPerdues += taille(lot) + (lot.or || 0);
     }
   }
   // Fréquence attendue de chaque total, pour comparer avec ce qui est vraiment sorti.

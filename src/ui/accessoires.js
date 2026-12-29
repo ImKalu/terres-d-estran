@@ -43,14 +43,22 @@ const LIEUX = {
 const COUCHE = { couts: [775, 75, 1.35], des: [660, -100], etoile: [-525, -238], monnaie: [517, -240], chope: null }; // les boutons occupent les angles du bas
 // Grande île, téléphone couché : les joueurs prennent le haut, tout remonte un peu entre le menu et les boutons.
 const COUCHE_GRANDE = { couts: [1012, -40, 1.62], des: [800, -235, 1.2], etoile: [-690, -300, 1.3], monnaie: [675, -320, 1.3], chope: null };
+// Marins, téléphone couché : le plateau remplit la hauteur, les objets se rangent à sa droite.
+const COUCHE_MARINS = (large) => ({ couts: [760 + large, 10, 1.6], des: [655 + large, -270, 1.15], chope: null });
+// Marins, écran en hauteur : le cadre finit en pointe, les quatre coins sont libres.
+const debout = (large, haut, K) => {
+  const [x, y] = [430 + haut, (505 + large) * K];
+  return { pioche: [-x, -y, 1.15], boussole: [x - 8, -y + 6, 1.2], couts: [-x + (K < 1 ? 62 : 22), y - 22, 1.2], des: [x - (K < 1 ? 60 : 16), y - 4, 1.2] };
+};
 // Debout : x, puis de quel côté du plateau et à quelle taille.
 const DEBOUT = { pioche: [-440, -1, 1.35], etoile: [-215, -0.97, 1.3], monnaie: [190, -1.01, 1.3], boussole: [430, -0.99, 1.3], couts: [-415, 1, 1.42], rouleau: [-120, 0.98, 1.3], chope: [165, 0.99, 1.25], des: [425, 0.98, 1.3] };
 // demi : demi-hauteur visible autour du centre du plateau. couche : téléphone tenu à l'horizontale.
 // Renvoie la place de chaque objet, et s'ils débordent au-dessus et au-dessous du plateau.
 // grand : de combien le cadre dépasse celui de l'île de base (voir agrandir). Les objets s'écartent d'autant.
 export function lieux(vue3d, demi, couche, grand) {
-  const { plus, large, haut } = grand;
+  const { plus, large, haut, marins } = grand;
   const K = vue3d ? PENTE : 1;
+  if (plus.debout) return { places: debout(large, haut, K), haut: false };
   const f = 1 + large / 600; // l'île paraît plus petite d'autant : les objets grossissent pour rester lisibles
   // Même distance au pan incliné du cadre que sur l'île de base, un peu plus haut ou un peu plus bas.
   const pan = (y, recul) => (480 + recul - Math.abs(y) / K / 2) / Math.cos(Math.PI / 6);
@@ -62,7 +70,7 @@ export function lieux(vue3d, demi, couche, grand) {
   const bord = (vue3d ? 490 : 500) + haut;
   const bande = demi - bord; // bois visible entre le plateau et les commandes
   if (couche) {
-    return { places: { ...angles, ...(haut ? COUCHE_GRANDE : COUCHE) }, haut: false };
+    return { places: { ...angles, ...(marins ? COUCHE_MARINS(large) : haut ? COUCHE_GRANDE : COUCHE) }, haut: false };
   }
   if (bande < 185 * f) return { places: angles, haut: false };
   const milieu = bord + Math.min(bande / 2, 150 * f);
@@ -81,20 +89,22 @@ export function accessoiresFixes(vue3d, l) {
     ${en(l.rouleau, `<g transform="rotate(${vue3d ? 50 : 60})">${carteRoulee}</g>`, aplati)}${en(l.chope, vue3d ? chope3d : chope2d)}`;
 }
 // Pense-bête : ce que coûte chaque construction, en symboles. Le même dessin sert sur la table et en grand.
-export function carteCouts() {
-  const lignes = [['route', 'route'], ['colonie', 'colonie'], ['ville', 'ville'], ['carte', 'developpement']].map(([ico, objet], i) => {
-    const y = -65 + i * 43.500;
+export function carteCouts(marins = false) {
+  const objets = [['route', 'route'], ...(marins ? [['bateau', 'bateau']] : []), ['colonie', 'colonie'], ['ville', 'ville'], ['carte', 'developpement']];
+  const pas = marins ? 35.500 : 43.500;
+  const lignes = objets.map(([ico, objet], i) => {
+    const y = (marins ? -71 : -65) + i * pas;
     const prix = RESSOURCES.flatMap((r) => Array(COUTS[objet][r] || 0).fill(r)).map((r, k) => `<g transform="translate(${-33 + k * 20} ${y - 9.500})">
       <rect width="19" height="19" rx="5" fill="${COULEURS_RESSOURCES[r].fond}"/><g transform="translate(2.300 2.300) scale(.3)" fill="#fff9e8" style="--trait:${COULEURS_RESSOURCES[r].fond}">${traceIcone(r)}</g></g>`).join('');
-    return `${i ? `<path d="M-68 ${y - 21.500}H68" stroke="#d8c194" stroke-width="1.400"/>` : ''}<g transform="translate(-67 ${y - 14}) scale(.58)" fill="#4a3524">${traceIcone(ico)}</g>${prix}`;
+    return `${i ? `<path d="M-68 ${y - pas / 2}H68" stroke="#d8c194" stroke-width="1.400"/>` : ''}<g transform="translate(-67 ${y - 14}) scale(.58)" fill="#4a3524">${traceIcone(ico)}</g>${prix}`;
   }).join('');
   return `<rect x="-74" y="-86" width="156" height="184" rx="11" fill="#000" opacity=".3"/><rect x="-79" y="-93" width="158" height="186" rx="11" fill="#fbf3de" stroke="#a5834b" stroke-width="2"/>${lignes}`;
 }
 
 // Ceux qui changent pendant la partie, ou qui se touchent : à part du décor figé.
-export function accessoiresMobiles(vue3d) {
+export function accessoiresMobiles(vue3d, marins) {
   return `<g data-c="pioche"></g><g data-c="desTable"></g>
-    <g data-c="couts"><g class="carte-couts" data-act="couts" role="button" tabindex="0" aria-label="Agrandir la carte des coûts" transform="${vue3d ? `scale(1 ${PENTE})` : ''} rotate(-7)">${carteCouts()}</g></g>`;
+    <g data-c="couts"><g class="carte-couts" data-act="couts" role="button" tabindex="0" aria-label="Agrandir la carte des coûts" transform="${vue3d ? `scale(1 ${PENTE})` : ''} rotate(-7)">${carteCouts(marins)}</g></g>`;
 }
 
 export function dessinPioche(n, vue3d) {

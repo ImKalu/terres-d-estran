@@ -9,9 +9,9 @@ import { aleaGraine } from '../src/moteur/alea.js';
 import * as L from '../src/moteur/lecture.js';
 import { jouerBot } from '../src/bots/pilote.js';
 
-export function simuler({ niveaux, objectif = 10, graine, maxTours = 1500, controle = true }) {
+export function simuler({ niveaux, objectif = 10, marins = false, graine, maxTours = 1500, controle = true }) {
   const alea = aleaGraine(graine);
-  let e = creerPartie({ joueurs: niveaux.map((n, i) => ({ nom: `${n}-${i}`, couleur: String(i) })), objectif }, alea);
+  let e = creerPartie({ joueurs: niveaux.map((n, i) => ({ nom: `${n}-${i}`, couleur: String(i) })), objectif, marins }, alea);
   const compteur = {};
   const incidents = [];
   const pb = [];
@@ -46,7 +46,8 @@ function jouerTache({ groupe, controle, ...options }) {
     groupe, finie: r.finie, incidents: r.incidents, anomalies: r.anomalies, tours: r.etat.tour,
     maxActions: r.maxActions, vols, entreBots, saturee: r.etat.journal.at(-1).t === 'saturation',
     vainqueur: gagnant === null ? null : options.niveaux[gagnant], exAequo: exAequo.length,
-    speciales: r.etat.journal.filter((ev) => ev.special).length,
+    jumeles: r.etat.journal.filter((ev) => ev.t === 'jumele').length, iles: r.etat.journal.filter((ev) => ev.t === 'ile').length,
+    penuries: r.etat.journal.filter((ev) => ev.t === 'production' && ev.manque.length).length,
   };
 }
 
@@ -60,16 +61,18 @@ export function jouerEnParallele(taches) {
   }))).then((x) => x.flat());
 }
 
-const FORMATS = [[3, 10], [4, 10], [3, 12], [4, 12], [3, 15], [4, 15], [5, 10], [6, 10], [5, 12], [6, 12], [5, 15], [6, 15]];
+// Joueurs, points, et la variante Marins pour les derniers.
+const FORMATS = [[3, 10], [4, 10], [3, 12], [4, 12], [3, 15], [4, 15], [5, 10], [6, 10], [5, 12], [6, 12], [5, 15], [6, 15],
+  [3, 14, true], [4, 14, true], [5, 14, true], [6, 14, true], [4, 16, true], [6, 16, true]];
 const DUELS = [['moyen', 'debutant', 'debutant'], ['fort', 'moyen', 'moyen'], ['fort', 'debutant', 'debutant', 'debutant'],
   ['fort', 'moyen', 'moyen', 'moyen'], ['fort', 'moyen', 'debutant'], ['fort', 'moyen', 'moyen', 'debutant', 'debutant', 'debutant']];
 
 async function principal(n) {
   const taches = [];
-  for (const [nb, objectif] of FORMATS) {
+  for (const [nb, objectif, marins = false] of FORMATS) {
     for (let g = 0; g < n; g++) {
       taches.push({
-        groupe: `robustesse ${nb} ${objectif}`, controle: true, objectif, graine: nb * 1000 + objectif * 10000 + g,
+        groupe: `robustesse ${nb} ${objectif} ${marins}`, controle: true, objectif, marins, graine: nb * 1000 + objectif * 10000 + g,
         niveaux: Array.from({ length: nb }, (_, i) => NIV[(g + i * (1 + (g % 3))) % 3]),
       });
     }
@@ -95,15 +98,16 @@ async function principal(n) {
   let echec = false;
 
   console.log(`Robustesse : ${n} parties par format, cohérence contrôlée après chaque action`);
-  for (const [nb, objectif] of FORMATS) {
-    const l = de(`robustesse ${nb} ${objectif}`);
+  for (const [nb, objectif, marins = false] of FORMATS) {
+    const l = de(`robustesse ${nb} ${objectif} ${marins}`);
     const tours = l.map((r) => r.tours).sort((a, b) => a - b);
     const incidents = l.flatMap((r) => r.incidents);
     const pb = l.flatMap((r) => r.anomalies);
     const finies = l.filter((r) => r.finie).length;
-    console.log(`  ${nb} joueurs, ${objectif} pts : ${finies}/${l.length} finies (dont ${l.filter((r) => r.saturee).length} par saturation), `
+    const moyenne = (f) => (l.reduce((s, r) => s + f(r), 0) / l.length).toFixed(1);
+    console.log(`  ${marins ? 'Marins, ' : ''}${nb} joueurs, ${objectif} pts : ${finies}/${l.length} finies (dont ${l.filter((r) => r.saturee).length} par saturation), `
       + `${incidents.length} incident(s), ${pb.length} anomalie(s), tours : médiane ${tours[tours.length >> 1]}, max ${tours.at(-1)}, `
-      + `au plus ${Math.max(...l.map((r) => r.maxActions))} actions par tour${nb > 4 ? `, ${(l.reduce((s, r) => s + r.speciales, 0) / l.length).toFixed(0)} constructions hors tour par partie` : ''}`);
+      + `au plus ${Math.max(...l.map((r) => r.maxActions))} actions par tour, par partie : ${moyenne((r) => r.penuries)} pénurie(s)${marins ? `, ${moyenne((r) => r.iles)} îles` : ''}${nb > 4 ? `, ${moyenne((r) => r.jumeles)} tours jumelés` : ''}`);
     [...incidents.slice(0, 3), ...pb.slice(0, 3)].forEach((x) => console.log('    !', x));
     if (incidents.length || pb.length || finies < l.length) echec = true;
   }

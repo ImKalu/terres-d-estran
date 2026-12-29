@@ -3,7 +3,8 @@
 import { RESSOURCES, COUTS, taille, contient } from '../moteur/constantes.js';
 import * as L from '../moteur/lecture.js';
 import { SCENARIOS } from '../plateau/base.js';
-import { icone, jetonRessource, COULEURS_JOUEURS, COULEURS_RESSOURCES, pieceColonie, pieceVille } from './icones.js';
+import { icone, jetonRessource, COULEURS_JOUEURS, COULEURS_RESSOURCES } from './icones.js';
+import { theme, choix as pieces } from './themes.js';
 import { echapper, CARTES, OBJETS, lot, phrase, nomJoueur, nomRessource } from './textes.js';
 import { statistiques } from '../moteur/statistiques.js';
 import { grapheDes, grapheBlocages } from './graphes.js';
@@ -14,6 +15,7 @@ const GRISE = { base: '#0000', clair: '#0000', fonce: '#0000' };
 // Pièces restantes, posées sur la table devant chaque joueur. Une pièce utilisée laisse son empreinte.
 function reserve(p, sc) {
   const c = COULEURS_JOUEURS[p.couleur];
+  const { colonie, ville } = theme(pieces.theme).plat;
   let s = '';
   for (let i = 0; i < sc.pieces.route; i++) {
     const la = i < p.pieces.route;
@@ -22,15 +24,21 @@ function reserve(p, sc) {
       ? `<rect x="-2.600" y="-10" width="7" height="24" rx="2.500" fill="#0004"/><rect x="-3.500" y="-12" width="7" height="24" rx="2.500" fill="${c.base}" stroke="#1d1712" stroke-width="1.300"/><rect x="-1.900" y="-10" width="1.800" height="20" rx=".9" fill="${c.clair}"/>`
       : '<rect x="-3" y="-11.500" width="6" height="23" rx="2.500" class="empreinte"/>'}</g>`;
   }
+  const bateaux = sc.pieces.bateau || 0;
+  for (let i = 0; i < bateaux; i++) {
+    const la = i < p.pieces.bateau;
+    s += `<g transform="translate(${8 + i * 15} 41)"><path d="M-6.500 3H6.500L4.500 7.500H-4.500ZM-.500 2V-8Q6-3 5.500 2Z" ${la ? `fill="${c.base}" stroke="#1d1712" stroke-width="1.300" stroke-linejoin="round"` : 'class="empreinte"'}/></g>`;
+  }
+  const bas = bateaux ? 74 : 48;
   const rang = (n, total, x0, pas, k, dessin, y) => {
     for (let i = 0; i < total; i++) {
       s += `<g transform="translate(${x0 + i * pas} ${y}) scale(${k})" ${i < n ? '' : 'class="absent"'}>${dessin(i < n ? c : GRISE)}</g>`;
     }
   };
-  rang(p.pieces.colonie, sc.pieces.colonie, 12, 21, 0.56, pieceColonie, 48);
-  rang(p.pieces.ville, sc.pieces.ville, 126, 26, 0.48, pieceVille, 50);
-  return `<svg class="reserve" viewBox="0 0 262 64" role="img" aria-label="En réserve : ${p.pieces.route} routes, ${p.pieces.colonie} colonies, ${p.pieces.ville} villes">${s}
-    <text x="260" y="21" text-anchor="end">${p.pieces.route}</text><text x="260" y="54" text-anchor="end">${p.pieces.colonie} · ${p.pieces.ville}</text></svg>`;
+  rang(p.pieces.colonie, sc.pieces.colonie, 12, 21, 0.56, colonie, bas);
+  rang(p.pieces.ville, sc.pieces.ville, 126, 26, 0.48, ville, bas + 2);
+  return `<svg class="reserve" viewBox="0 0 262 ${bas + 16}" role="img" aria-label="En réserve : ${p.pieces.route} routes, ${bateaux ? `${p.pieces.bateau} bateaux, ` : ''}${p.pieces.colonie} colonies, ${p.pieces.ville} villes">${s}
+    <text x="260" y="21" text-anchor="end">${p.pieces.route}</text>${bateaux ? `<text x="260" y="46" text-anchor="end">${p.pieces.bateau}</text>` : ''}<text x="260" y="${bas + 6}" text-anchor="end">${p.pieces.colonie} · ${p.pieces.ville}</text></svg>`;
 }
 
 const derniereProduction = (v) => {
@@ -44,6 +52,8 @@ export function joueurs(v, meta, { desVus, plis, compact }) {
   const sc = SCENARIOS[v.scenario];
   const prod = derniereProduction(v);
   const attendus = L.joueursAttendus(v);
+  // À 5 ou 6 joueurs, un repère montre qui jouera sans dés juste après ce tour.
+  const jumeau = sc.jumeau && v.tour > 0 && v.phase !== 'construction' && !v.speciale && v.phase !== 'fin' ? (v.actif + sc.jumeau) % v.joueurs.length : null;
   return v.joueurs.map((p) => {
     const c = COULEURS_JOUEURS[p.couleur];
     const moi = p.id === meta.humain;
@@ -55,13 +65,13 @@ export function joueurs(v, meta, { desVus, plis, compact }) {
         ${info('main', p.nbCartes, `${p.nbCartes} cartes ressource en main`, `en-main ${p.nbCartes > 7 ? 'alerte' : ''}`)}
         ${info('carte', p.nbDev, `${p.nbDev} cartes développement en main`)}
         ${info('chevalier', p.chevaliers, `${p.chevaliers} chevaliers joués${v.armee === p.id ? ' : Armée la plus puissante, 2 points' : ''}`, v.armee === p.id ? 'titre' : '')}
-        ${info('routes', p.longueur, `Route continue de ${p.longueur}${v.routeLongue === p.id ? ' : Route la plus longue, 2 points' : ''}`, v.routeLongue === p.id ? 'titre' : '')}
+        ${info('routes', p.longueur, `${sc.marins ? 'Routes et bateaux d’affilée' : 'Route continue'} : ${p.longueur}${v.routeLongue === p.id ? ' : Route la plus longue, 2 points' : ''}`, v.routeLongue === p.id ? 'titre' : '')}
         <span class="gains">${gains ? lot(gains) : ''}</span></div>`;
     return `<div class="siege" data-j="${p.id}"><section class="natte ${v.actif === p.id ? 'actif' : ''} ${attendus.includes(p.id) ? 'attendu' : ''} ${ouvert ? 'ouverte' : ''}" style="--face:${c.base};--tranche:${c.tranche};--ct:${c.texte}">
       <button class="entete" data-act="${compact ? 'infosJoueurs' : 'pieces'}" data-val="${p.id}" data-k="j${p.id}" aria-expanded="${ouvert}" title="${echapper(p.nom)}${moi ? '' : `, ${meta.nomsNiveaux[p.id]}`} : ${ouvert ? 'réduire' : 'voir'} ${compact ? 'les compteurs' : 'les pièces en réserve'}">
         <span class="nom">${echapper(p.nom)}</span>
         <span class="score" title="Points visibles${cache ? `, plus ${cache} carte(s) Point secrète(s)` : ''}"><b>${L.pointsPublics(v, p.id)}</b>${cache ? `<i>+${cache}</i>` : ''}</span></button>
-      ${compact && !ouvert ? '' : infos}${!compact && ouvert ? reserve(p, sc) : ''}</section>
+      ${jumeau === p.id ? `<span class="jumeau" title="${echapper(p.nom)} jouera juste après, sans lancer les dés">${icone('colonie')}</span>` : ''}${compact && !ouvert ? '' : infos}${!compact && ouvert ? reserve(p, sc) : ''}</section>
       <div class="place-des">${desVus?.j === p.id ? `${face(desVus.des[0])}${face(desVus.des[1])}<b class="${desVus.des[0] + desVus.des[1] === 7 ? 'sept' : ''}">${desVus.des[0] + desVus.des[1]}</b>` : ''}</div></div>`;
   }).join('');
 }
@@ -135,7 +145,8 @@ export function empechement(v, moi, objet) {
   const manque = RESSOURCES.filter((r) => p.ressources[r] < (COUTS[objet][r] || 0));
   if (manque.length) return `Il te manque : ${manque.map((r) => `${COUTS[objet][r] - p.ressources[r]} ${nomRessource(r)}`).join(', ')}.`;
   if (objet === 'route' && L.aretesRoute(v, moi).length === 0) return 'Aucun emplacement libre pour une route.';
-  if (objet === 'colonie' && L.sommetsColonie(v, moi).length === 0) return 'Aucun emplacement : prolonge d’abord tes routes.';
+  if (objet === 'bateau' && L.aretesBateau(v, moi).length === 0) return 'Un bateau part d’une de tes colonies sur la côte, ou d’un autre bateau.';
+  if (objet === 'colonie' && L.sommetsColonie(v, moi).length === 0) return `Aucun emplacement : prolonge d’abord tes routes${L.marins(v) ? ' ou tes bateaux' : ''}.`;
   if (objet === 'ville' && L.sommetsVille(v, moi).length === 0) return 'Il faut une colonie à transformer.';
   return null;
 }
@@ -143,30 +154,30 @@ export function empechement(v, moi, objet) {
 // Le gros bouton, toujours au centre : lancer les dés, puis finir le tour. De chaque côté, l'échange et les
 // constructions. Chaque commande garde sa place ; celles qui ne servent pas maintenant sont éteintes, et disent
 // pourquoi quand on les touche. Les coûts sont sur la carte posée près du plateau.
-// minute : { duree, ecoule } tant que ma construction hors tour attend un premier geste.
-export function actions(v, moi, mode, occupe, minute = null) {
+export function actions(v, moi, mode, occupe) {
   const p = v.joueurs[moi];
   const bouton = (classe, act, val, ico, nom, touche, titre, etat = '') => `<button class="${classe}" data-act="${act}" ${val ? `data-val="${val}"` : ''} data-k="${val ? `b-${val}` : act === 'echanger' ? 'ech' : 'main'}" ${etat}
     title="${titre}${touche ? ` (touche ${touche})` : ''}" aria-label="${titre}">${icone(ico)}<span>${nom}</span></button>`;
   const monTour = v.actif === moi && v.phase !== 'fin';
-  const peutEchanger = monTour && v.phase === 'principal' && taille(p.ressources) > 0;
-  const anneau = minute ? `<svg class="minute" viewBox="0 0 100 100" aria-hidden="true"><circle r="47" cx="50" cy="50" pathLength="1" style="animation-duration:${minute.duree}ms;animation-delay:-${minute.ecoule}ms"/></svg>` : '';
+  const peutEchanger = monTour && ['principal', 'construction'].includes(v.phase) && taille(p.ressources) > 0;
   const principal = monTour && v.phase === 'construction'
-    ? bouton('batir principal passer', 'passer', '', 'passer', 'Passer', 'T', 'Passer : ne rien construire de plus', occupe ? 'disabled' : '').replace('</button>', `${anneau}</button>`)
+    ? bouton('batir principal', 'passer', '', 'fin', 'Terminer', 'T', 'Terminer ce tour sans dés', occupe ? 'disabled' : '')
     : monTour && v.phase === 'lancer'
     ? bouton('batir principal des', 'lancer', '', 'des', 'Lancer', 'Espace', 'Lancer les dés', occupe ? 'disabled' : '')
     : bouton('batir principal', 'finTour', '', 'fin', 'Terminer', 'T', 'Terminer le tour', monTour && v.phase === 'principal' ? '' : 'disabled');
-  const touches = { route: 'R', colonie: 'C', ville: 'V', developpement: 'D' };
+  const touches = { route: 'R', bateau: 'B', colonie: 'C', ville: 'V', developpement: 'D' };
   const construire = (o) => {
     const refus = empechement(v, moi, o);
     const { nom } = OBJETS[o];
     return bouton(`batir ${mode === o ? 'choisi' : ''}`, 'batir', o, o === 'developpement' ? 'carte' : o, o === 'developpement' ? 'Carte' : nom, touches[o],
       refus ? `${nom} : ${refus}` : `Construire : ${nom}`, `aria-disabled="${refus !== null}"`);
   };
-  // Colonie et ville partagent une place : on y voit celle qui est possible, les deux si les deux le sont.
+  // Route et bateau partagent une place, colonie et ville une autre : on y voit ce qui est possible, les deux si les deux le sont.
+  const voies = L.marins(v) ? ['route', 'bateau'].filter((o) => empechement(v, moi, o) === null) : ['route'];
+  if (!voies.length) voies.push('route', 'bateau');
   const batiments = ['colonie', 'ville'].filter((o) => empechement(v, moi, o) === null);
   if (!batiments.length) batiments.push(L.sommetsColonie(v, moi).length || !L.sommetsVille(v, moi).length ? 'colonie' : 'ville');
-  return `<div class="cote">${bouton('batir echanger', 'echanger', '', 'echange', 'Échanger', 'E', 'Échanger avec la banque ou les joueurs', `aria-disabled="${!peutEchanger}"`)}${construire('route')}</div>
+  return `<div class="cote">${bouton('batir echanger', 'echanger', '', 'echange', 'Échanger', 'E', 'Échanger avec la banque ou les joueurs', `aria-disabled="${!peutEchanger}"`)}${voies.map(construire).join('')}</div>
     ${principal}<div class="cote">${batiments.map(construire).join('')}${construire('developpement')}</div>`;
 }
 
@@ -189,19 +200,22 @@ export function consigne(v, meta, ui) {
   if (v.phase === 'defausse' && v.defausses[moi]) return `Un 7 ! Défausse <b>${v.defausses[moi]} cartes</b>`;
   if (v.phase === 'defausse') return 'Un 7 ! Les autres défaussent…';
   if (v.phase === 'echange' && v.offre.de !== moi && v.offre.cibles.includes(moi) && v.offre.reponses[moi] === undefined) return `<b>${nom}</b> propose un échange`;
-  if (v.phase === 'construction' && v.actif !== moi) return `<b>${nom}</b> construit hors tour`;
+  if (v.phase === 'or' && v.or[0].j !== moi) return `<b>${echapper(v.joueurs[v.or[0].j].nom)}</b> choisit son or`;
+  if (v.phase === 'or') return `De l’or ! Choisis <b>${v.or[0].n} carte${v.or[0].n > 1 ? 's' : ''}</b>`;
+  if (v.phase === 'construction' && v.actif !== moi) return `<b>${nom}</b> joue sans dés`;
   if (v.actif !== moi) return `Au tour de <b>${nom}</b>`;
+  const marins = L.marins(v);
   switch (v.phase) {
     case 'placementColonie': return `Place ta <b>${v.placement.index < v.joueurs.length ? 'première' : 'deuxième'} colonie</b>`;
-    case 'placementRoute': return 'Pose une <b>route</b> à côté';
+    case 'placementRoute': return marins && L.aretesBateau(v, moi).length ? 'Pose une <b>route</b> ou un <b>bateau</b>' : 'Pose une <b>route</b> à côté';
     case 'lancer': return 'À toi : <b>lance les dés</b>';
-    case 'voleur': return 'Pose le <b>voleur</b> ailleurs';
+    case 'voleur': return marins ? 'Bouge le <b>voleur</b> ou le <b>pirate</b>' : 'Pose le <b>voleur</b> ailleurs';
     case 'vol': return 'À qui voles-tu <b>une carte</b> ?';
-    case 'routesGratuites': return `Pose <b>${v.routesGratuites > 1 ? '2 routes gratuites' : '1 route gratuite'}</b>`;
+    case 'routesGratuites': return marins ? `Pose <b>${v.routesGratuites} route${v.routesGratuites > 1 ? 's' : ''} ou bateau${v.routesGratuites > 1 ? 'x' : ''}</b>` : `Pose <b>${v.routesGratuites > 1 ? '2 routes gratuites' : '1 route gratuite'}</b>`;
     case 'echange': return 'Les autres réfléchissent…';
     default:
-      if (ui.mode) return `Où poser la <b>${OBJETS[ui.mode].nom.toLowerCase()}</b> ? <button data-act="annulerMode" class="lien" title="Annuler" aria-label="Annuler">${icone('croix')}</button>`;
-      return v.phase === 'construction' ? 'Hors tour : <b>construis</b> ou passe' : 'Construis, échange ou <b>termine</b>';
+      if (ui.mode) return `${ui.mode === 'deplacer' ? 'Où va ce <b>bateau</b>' : ui.mode === 'bateau' ? 'Où poser le <b>bateau</b>' : `Où poser la <b>${OBJETS[ui.mode].nom.toLowerCase()}</b>`} ? <button data-act="annulerMode" class="lien" title="Annuler" aria-label="Annuler">${icone('croix')}</button>`;
+      return v.phase === 'construction' ? 'Tour sans dés : <b>construis</b>' : 'Construis, échange ou <b>termine</b>';
   }
 }
 
@@ -288,8 +302,8 @@ function ficheJoueur(v, j, moi) {
   const p = v.joueurs[j];
   const ligne = (ico, texte) => `<li>${icone(ico)}${texte}</li>`;
   return `<h3><span>${nomJoueur(v, j, moi)} · ${L.pointsPublics(v, j)} point${L.pointsPublics(v, j) > 1 ? 's' : ''}</span>${fermer}</h3>${reserve(p, SCENARIOS[v.scenario])}
-    <ul class="detail">${ligne('main', `${p.nbCartes} cartes ressource en main`)}${ligne('carte', `${p.nbDev} cartes développement`)}
-    ${ligne('chevalier', `${p.chevaliers} chevaliers joués${v.armee === j ? ', <b>Armée la plus puissante</b>' : ''}`)}${ligne('routes', `route continue de ${p.longueur}${v.routeLongue === j ? ', <b>Route la plus longue</b>' : ''}`)}</ul>`;
+    <ul class="detail">${L.pointsIles(v, j) ? ligne('ile', `${L.pointsIles(v, j)} points gagnés sur les petites îles`) : ''}${ligne('main', `${p.nbCartes} cartes ressource en main`)}${ligne('carte', `${p.nbDev} cartes développement`)}
+    ${ligne('chevalier', `${p.chevaliers} chevaliers joués${v.armee === j ? ', <b>Armée la plus puissante</b>' : ''}`)}${ligne('routes', `${L.marins(v) ? 'routes et bateaux d’affilée :' : 'route continue de'} ${p.longueur}${v.routeLongue === j ? ', <b>Route la plus longue</b>' : ''}`)}</ul>`;
 }
 
 // Contenu de la fenêtre, ou '' s'il n'y a rien à afficher.
@@ -308,6 +322,14 @@ export function feuille(v, meta, ui, scene) {
     haut: { act: 'ajuster', val: `${r}:1`, inactif: choisi >= n || (ui.lot[r] || 0) >= p.ressources[r] }, bas: { act: 'ajuster', val: `${r}:-1`, neutre: true, inactif: !ui.lot[r] } })).join('')}</div>
       <div class="suite"><button class="plein" data-act="defausser" data-k="ok" ${choisi === n ? '' : 'disabled'}>Défausser ${choisi} / ${n}</button></div>`;
   }
+  if (v.phase === 'or' && attendu) {
+    const n = Math.min(v.or[0].n, taille(v.banque));
+    const choisi = taille(ui.lot);
+    return `<h3><span class="titre-or">${icone('or')}De l’or !</span></h3><p>Choisis ${n > 1 ? `${n} cartes` : 'une carte'} dans la banque.</p>
+      <div class="rangs">${RESSOURCES.map((r) => rang(r, ui.lot[r] || 0, {
+    haut: { act: 'ajuster', val: `${r}:-1`, neutre: true, inactif: !ui.lot[r] }, bas: { act: 'ajuster', val: `${r}:1`, inactif: choisi >= n || (ui.lot[r] || 0) >= v.banque[r] } })).join('')}</div>
+      <div class="suite"><button class="plein" data-act="choisirOr" data-k="ok" ${choisi === n ? '' : 'disabled'}>Prendre ${choisi} / ${n}</button></div>`;
+  }
   if (v.phase === 'vol' && attendu) {
     return `<h3>Voler une carte à…</h3><div class="choix">${v.victimes.map((k) =>
       `<button data-act="voler" data-val="${k}" data-k="v${k}">${nomJoueur(v, k, moi)}<small>${v.joueurs[k].nbCartes} carte${v.joueurs[k].nbCartes > 1 ? 's' : ''} · ${L.pointsPublics(v, k)} pts</small></button>`).join('')}</div>`;
@@ -315,7 +337,8 @@ export function feuille(v, meta, ui, scene) {
   if (ui.joueur !== null) return ficheJoueur(v, ui.joueur, moi);
   if (v.actif !== moi && !ui.dev) return '';
 
-  if (ui.panneau === 'echange' && v.phase === 'principal') {
+  if (ui.panneau === 'echange' && ['principal', 'construction'].includes(v.phase)) {
+    const jumele = v.phase === 'construction'; // sans dés, on n'échange qu'avec la banque
     const taux = L.tauxBanque(v, moi);
     const { donne, recoit } = ui;
     const pret = taille(donne) > 0 && taille(recoit) > 0;
@@ -325,7 +348,7 @@ export function feuille(v, meta, ui, scene) {
     haut: { act: 'donner', inactif: !recoit[r] && (donne[r] || 0) >= p.ressources[r] }, bas: { act: 'recevoir', inactif: !donne[r] && (recoit[r] || 0) >= 19 },
     note: donne[r] ? `banque ${taux[r]}:1` : '' })).join('')}</div>
       <div class="suite duo"><button class="plein second" data-act="versBanque" data-k="bq" ${banqueOk ? '' : 'disabled'} title="Échanger avec la banque">${icone('banque')}Banque</button>
-      <button class="plein" data-act="versJoueurs" data-k="jr" ${pret ? '' : 'disabled'} title="Proposer à toute la table">${icone('joueurs')}Joueurs</button></div>`;
+      ${jumele ? '' : `<button class="plein" data-act="versJoueurs" data-k="jr" ${pret ? '' : 'disabled'} title="Proposer à toute la table">${icone('joueurs')}Joueurs</button>`}</div>`;
   }
   if (ui.dev && p.dev.some((c) => c.type === ui.dev)) {
     const t = ui.dev;
@@ -342,7 +365,7 @@ export function feuille(v, meta, ui, scene) {
     } else if (refus === null) {
       choix = `<div class="suite"><button class="plein" data-act="${t === 'routes' ? 'jouerRoutes' : 'jouerChevalier'}" data-k="ok">Jouer cette carte</button></div>`;
     }
-    return `<h3>${CARTES[t].nom} ${fermer}</h3><p>${CARTES[t].texte}</p>${choix || `<p class="refus">${refus}</p>`}`;
+    return `<h3>${CARTES[t].nom} ${fermer}</h3><p>${(L.marins(v) && CARTES[t].marins) || CARTES[t].texte}</p>${choix || `<p class="refus">${refus}</p>`}`;
   }
   return '';
 }

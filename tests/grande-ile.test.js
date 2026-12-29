@@ -49,7 +49,7 @@ test('300 grandes îles : matériel exact, pas de 6/8 voisins, 11 ports bien ré
 });
 
 test('5 et 6 joueurs : grande île, 24 cartes par ressource, 34 cartes développement, voleur sur un des déserts', () => {
-  assert.deepEqual([2, 3, 4, 5, 6, 7].map(scenarioPour), [undefined, 'base', 'base', 'grand', 'grand', undefined]);
+  assert.deepEqual([2, 3, 4, 5, 6, 7].map((n) => scenarioPour(n)), [undefined, 'base', 'base', 'grand', 'grand', undefined]);
   const vus = new Set();
   for (const n of [5, 6]) {
     for (let g = 0; g < 30; g++) {
@@ -66,72 +66,110 @@ test('5 et 6 joueurs : grande île, 24 cartes par ressource, 34 cartes développ
   assert.equal(vus.size, 2, 'l’un ou l’autre désert');
 });
 
-test('construction spéciale : les autres joueurs, dans l’ordre, seulement s’ils ont de quoi construire', () => {
+const TOUT = { bois: 5, terre: 5, betail: 5, cereales: 5, minerais: 5 };
+
+test('tour jumelé : seul le troisième joueur à gauche joue, puis le tour passe au voisin', () => {
+  for (const n of [5, 6]) {
+    for (let j = 0; j < n; j++) {
+      const e = Object.assign(enCours(n), { actif: j });
+      const jumeau = (j + 3) % n;
+      installer(e, e.joueurs.map((p) => p.id));
+      for (const p of e.joueurs) donner(e, p.id, { bois: 2, terre: 2 });
+      let f = ok(e, { type: 'finTour', joueur: j });
+      assert.deepEqual([f.phase, f.actif, f.tour, f.speciale], ['construction', jumeau, 5, { apres: j }]);
+      assert.deepEqual(L.joueursAttendus(f), [jumeau]);
+      for (const p of e.joueurs) if (p.id !== jumeau) refuse(f, { type: 'construireRoute', joueur: p.id, arete: L.aretesRoute(f, p.id)[0] }, /tour/);
+      f = ok(f, { type: 'construireRoute', joueur: jumeau, arete: L.aretesRoute(f, jumeau)[0] });
+      assert.equal(f.journal.findLast((ev) => ev.t === 'route').special, true);
+      f = ok(f, { type: 'passer', joueur: jumeau });
+      assert.deepEqual([f.phase, f.actif, f.tour, f.speciale], ['lancer', (j + 1) % n, 6, null]);
+    }
+  }
+});
+
+test('tour jumelé : entre deux tours normaux, chacun ne joue hors tour qu’une fois', () => {
+  for (const n of [5, 6]) {
+    let e = enCours(n);
+    installer(e, e.joueurs.map((p) => p.id));
+    for (const p of e.joueurs) donner(e, p.id, { bois: 3, terre: 3 }); // de quoi vouloir jouer à chaque fois
+    const jumeaux = [];
+    for (let k = 0; k < n; k++) {
+      e = ok(e, { type: 'finTour', joueur: e.actif });
+      jumeaux.push(e.actif);
+      e = ok(e, { type: 'passer', joueur: e.actif });
+      e = ok(e, { type: 'lancer', joueur: e.actif }, des(1, 1));
+      if (e.phase !== 'principal') break;
+    }
+    assert.deepEqual([...jumeaux].sort(), e.joueurs.map((p) => p.id));
+  }
+});
+
+test('tour jumelé : ni dés, ni échange entre joueurs ; construire, banque et cartes sont permis', () => {
   const e = enCours();
-  installer(e, [1, 3, 4]);
-  donner(e, 4, { bois: 1, terre: 1 });
-  donner(e, 1, { betail: 1, cereales: 1, minerais: 1 });
-  donner(e, 3, { bois: 1 }); // pas assez pour quoi que ce soit
-  donner(e, 0, { bois: 1, terre: 1, betail: 1, cereales: 1, minerais: 1 }); // le joueur du tour n'y participe pas
+  installer(e, [3]);
+  donner(e, 3, TOUT);
+  donnerDev(e, 3, 'chevalier'); donnerDev(e, 3, 'monopole');
+  e.devJoueeCeTour = true; // une carte jouée par le joueur du tour ne prive pas son jumeau
   let f = ok(e, { type: 'finTour', joueur: 0 });
-  assert.deepEqual([f.phase, f.actif, f.tour], ['construction', 1, 5]);
-  assert.deepEqual(L.joueursAttendus(f), [1]);
-  refuse(f, { type: 'passer', joueur: 4 }, /tour/);
-  f = ok(f, { type: 'passer', joueur: 1 });
-  assert.deepEqual([f.phase, f.actif], ['construction', 4], 'le 2 et le 3 sont passés d’office');
-  f = ok(f, { type: 'construireRoute', joueur: 4, arete: L.aretesRoute(f, 4)[0] });
-  assert.deepEqual([f.phase, f.actif, f.tour, f.speciale], ['lancer', 1, 6, null], 'plus rien à construire : au joueur suivant de lancer');
-  assert.equal(f.journal.find((ev) => ev.t === 'route').special, true);
-  assert.equal(f.journal.at(-1).special, undefined);
+  assert.equal(f.actif, 3);
+  refuse(f, { type: 'lancer', joueur: 3 });
+  refuse(f, { type: 'finTour', joueur: 3 });
+  refuse(f, { type: 'proposerEchange', joueur: 3, donne: { bois: 1 }, recoit: { terre: 1 } });
+  f = ok(f, { type: 'echangerBanque', joueur: 3, donne: 'bois', recoit: 'terre' });
+  f = ok(f, { type: 'jouerChevalier', joueur: 3 });
+  assert.equal(f.phase, 'voleur');
+  f = ok(f, { type: 'deplacerVoleur', joueur: 3, hex: L.hexesVoleur(f)[0] });
+  assert.deepEqual([f.phase, f.actif], ['construction', 3], 'le tour jumelé reprend après le voleur');
+  refuse(f, { type: 'jouerMonopole', joueur: 3, ressource: 'bois' }, /Une seule carte/);
+  f = ok(f, { type: 'acheterDev', joueur: 3 });
+  f = ok(f, { type: 'construireVille', joueur: 3, sommet: L.sommetsVille(f, 3)[0] });
+  f = ok(f, { type: 'passer', joueur: 3 });
+  assert.deepEqual([f.phase, f.actif, f.devJoueeCeTour], ['lancer', 1, false]);
 });
 
-test('construction spéciale : ni dés, ni échange, ni banque, ni carte jouée', () => {
+test('tour jumelé : passé d’office quand il n’y a rien à faire, terminé quand il ne reste rien', () => {
   const e = enCours();
-  installer(e, [1]);
-  donner(e, 1, { bois: 5, terre: 5, betail: 5, cereales: 5, minerais: 5 });
-  donnerDev(e, 1, 'chevalier'); donnerDev(e, 1, 'monopole');
+  installer(e, [2, 3]);
+  donner(e, 2, TOUT); // le joueur 2 n'est pas le jumeau du joueur 0
+  donner(e, 3, { bois: 1 });
   const f = ok(e, { type: 'finTour', joueur: 0 });
-  assert.equal(f.actif, 1);
-  refuse(f, { type: 'lancer', joueur: 1 });
-  refuse(f, { type: 'finTour', joueur: 1 });
-  refuse(f, { type: 'proposerEchange', joueur: 1, donne: { bois: 1 }, recoit: { terre: 1 } });
-  refuse(f, { type: 'echangerBanque', joueur: 1, donne: 'bois', recoit: 'terre' });
-  refuse(f, { type: 'jouerChevalier', joueur: 1 });
-  refuse(f, { type: 'jouerMonopole', joueur: 1, ressource: 'bois' });
-  refuse(f, { type: 'construireRoute', joueur: 0, arete: 0 });
+  assert.deepEqual([f.phase, f.actif, f.tour], ['lancer', 1, 6]);
+  assert.equal(f.journal.some((ev) => ev.t === 'jumele'), false);
+  donner(e, 3, { terre: 1 });
+  let g = ok(e, { type: 'finTour', joueur: 0 });
+  assert.deepEqual([g.phase, g.actif], ['construction', 3]);
+  g = ok(g, { type: 'construireRoute', joueur: 3, arete: L.aretesRoute(g, 3)[0] });
+  assert.deepEqual([g.phase, g.actif], ['lancer', 1]);
 });
 
-test('construction spéciale : une carte achetée juste avant son tour se joue dès ce tour', () => {
+test('tour jumelé : une carte achetée à ce moment-là se joue au tour suivant', () => {
   const e = enCours();
-  donner(e, 1, { betail: 1, cereales: 1, minerais: 1 });
+  donner(e, 3, { betail: 1, cereales: 1, minerais: 1 });
   e.pioche.splice(e.pioche.indexOf('chevalier'), 1);
   e.pioche.push('chevalier');
   let f = ok(e, { type: 'finTour', joueur: 0 });
-  f = ok(f, { type: 'acheterDev', joueur: 1 });
-  assert.deepEqual([f.phase, f.actif], ['lancer', 1]);
-  assert.equal(L.refusDev(f, 1, 'chevalier'), null);
+  donner(f, 3, { bois: 4 }); // garde la main
+  f = ok(f, { type: 'acheterDev', joueur: 3 });
+  assert.match(L.refusDev(f, 3, 'chevalier'), /prochain tour/);
+  f = ok(f, { type: 'passer', joueur: 3 });
+  f.actif = 3;
+  assert.equal(L.refusDev(f, 3, 'chevalier'), null);
 });
 
-test('construction spéciale : atteindre l’objectif ne gagne qu’au début de son tour', () => {
+test('tour jumelé : on peut gagner à ce moment-là, le joueur du tour passe avant', () => {
   const e = enCours();
-  const [s] = installer(e, [2]);
-  for (const x of topo.sommets) {
-    if (L.pointsPublics(e, 2) >= 9) break;
-    if (L.distanceRespectee(e, x.id)) poser(e, 2, x.id, 'ville');
-  }
-  assert.equal(L.pointsPublics(e, 2), 9);
-  e.joueurs[2].pieces.ville = 1; e.batiments[Object.keys(e.batiments).find((k) => e.batiments[k].t === 'ville')].t = 'colonie';
-  e.joueurs[2].pieces.colonie -= 1; e.joueurs[2].pieces.ville = 1;
-  donner(e, 2, { minerais: 6, cereales: 4 });
-  let f = appliquer(e, { type: 'finTour', joueur: 0 }, aleaGraine(1)).etat;
-  f = appliquer(f, { type: 'construireVille', joueur: 2, sommet: s }, aleaGraine(1)).etat;
-  const total = L.pointsTotaux(f, 2);
-  if (total < 10) f.objectif = total; // l'objectif est atteint pendant la construction spéciale
-  if (f.phase === 'construction') f = appliquer(f, { type: 'passer', joueur: f.actif }, aleaGraine(1)).etat;
-  assert.deepEqual([f.phase, f.actif], ['lancer', 1], 'la partie continue');
-  f = appliquer(f, { type: 'lancer', joueur: 1 }, des(1, 1)).etat;
-  f = appliquer(f, { type: 'finTour', joueur: 1 }, aleaGraine(1)).etat;
-  assert.deepEqual([f.phase, f.gagnant], ['fin', 2], 'victoire dès le début de son tour');
+  const [s] = installer(e, [3]);
+  donner(e, 3, { minerais: 3, cereales: 2 });
+  e.objectif = 2;
+  let f = ok(e, { type: 'finTour', joueur: 0 });
+  assert.equal(f.actif, 3);
+  f = appliquer(f, { type: 'construireVille', joueur: 3, sommet: s }, aleaGraine(1)).etat;
+  assert.deepEqual([f.phase, f.gagnant], ['fin', 3]);
+  // Déjà à l'objectif et les mains vides : il gagne dès que son tour jumelé s'ouvre.
+  const g = enCours();
+  installer(g, [3]);
+  g.objectif = 1;
+  assert.deepEqual(((x) => [x.phase, x.gagnant])(appliquer(g, { type: 'finTour', joueur: 0 }, aleaGraine(1)).etat), ['fin', 3]);
 });
 
 test('à 3 et 4 joueurs, le tour suivant commence tout de suite', () => {
@@ -142,7 +180,7 @@ test('à 3 et 4 joueurs, le tour suivant commence tout de suite', () => {
   assert.deepEqual([f.phase, f.actif, f.tour], ['lancer', 1, 6]);
 });
 
-test('bots à 6 : parties finies, sans incident, avec des constructions hors tour ; la vue cache toujours les mains', () => {
+test('bots à 6 : parties finies, sans incident, avec des tours jumelés ; la vue cache toujours les mains', () => {
   let speciales = 0;
   for (let g = 0; g < 4; g++) {
     const alea = aleaGraine(g);
@@ -150,7 +188,7 @@ test('bots à 6 : parties finies, sans incident, avec des constructions hors tou
     const compteur = {};
     while (e.phase !== 'fin') {
       const j = L.joueursAttendus(e)[0];
-      if (e.phase === 'construction') assert.ok(L.constructionsPossibles(e, j).length > 0);
+      if (e.phase === 'construction') assert.ok(L.tourJumeleUtile(e, j));
       const r = jouerBot(e, j, ['debutant', 'moyen', 'fort'][(j + g) % 3], alea, compteur);
       assert.equal(r.incident, null);
       e = r.etat;

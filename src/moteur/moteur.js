@@ -10,13 +10,24 @@ import * as L from './lecture.js';
 
 export const VERSION_ETAT = 1;
 
+// Ce que la variante Marins ajoute à l'état. Une sauvegarde d'avant les Marins reçoit ces valeurs en la relisant.
+export const etatMarin = () => ({
+  bateaux: {}, // parmi les voies, celles qui sont des bateaux : arête -> tour de construction
+  pirate: null,
+  primes: {}, // points d'île, sous la colonie qui les a gagnés : sommet -> points
+  bateauDeplace: false,
+  or: null, // cartes à choisir sur l'or : [{ j, n }], dans l'ordre du tour
+});
+// Le pirate attend au large, au bout de la rangée du milieu.
+const pirateAuDepart = (sc) => sc.cases.findLastIndex((c) => c.r === 0);
+
 class ActionIllegale extends Error {}
 const exiger = (condition, message) => { if (!condition) throw new ActionIllegale(message); };
 
 // ---------------------------------------------------------------- création
 
-// Sans précision, le plateau dépend du nombre de joueurs : 3 ou 4 sur l'île, 5 ou 6 sur la grande.
-export function creerPartie({ joueurs, objectif, scenario = scenarioPour(joueurs.length) }, alea) {
+// Sans précision, le plateau dépend du nombre de joueurs, et de la variante choisie.
+export function creerPartie({ joueurs, objectif, marins = false, scenario = scenarioPour(joueurs.length, marins) }, alea) {
   const sc = SCENARIOS[scenario];
   if (!sc) throw new Error(scenario ? 'Scénario inconnu' : 'Il faut de 3 à 6 joueurs');
   if (joueurs.length < sc.joueurs.min || joueurs.length > sc.joueurs.max) {
@@ -27,7 +38,7 @@ export function creerPartie({ joueurs, objectif, scenario = scenarioPour(joueurs
     throw new Error(`L'objectif doit être compris entre ${sc.objectif.min} et ${sc.objectif.max} points`);
   }
   const plateau = genererPlateau(sc, alea);
-  const deserts = plateau.terrains.flatMap((t, h) => (t === 'desert' ? [h] : []));
+  const deserts = plateau.terrains.flatMap((t, h) => (t === 'desert' || (sc.voleurSur && plateau.jetons[h] === sc.voleurSur) ? [h] : []));
   const premier = alea.entier(joueurs.length);
   const tour = joueurs.map((_, i) => (premier + i) % joueurs.length);
   return {
@@ -46,7 +57,9 @@ export function creerPartie({ joueurs, objectif, scenario = scenarioPour(joueurs
       pieces: { ...sc.pieces },
     })),
     batiments: {},
-    routes: {},
+    routes: {}, // toutes les voies, à terre et en mer : arête -> joueur
+    ...etatMarin(),
+    pirate: sc.marins ? pirateAuDepart(sc) : null,
     banque: Object.fromEntries(RESSOURCES.map((r) => [r, sc.banque])),
     pioche: alea.melanger(Object.entries(sc.developpement).flatMap(([t, n]) => Array(n).fill(t))),
     premier,
@@ -60,7 +73,7 @@ export function creerPartie({ joueurs, objectif, scenario = scenarioPour(joueurs
     defausses: {},
     victimes: [],
     routesGratuites: 0,
-    speciale: null, // construction spéciale : { apres: joueur du tour fini, file: joueurs restants }
+    speciale: null, // tour jumelé : { apres: joueur qui vient de finir son tour }
     offre: null,
     offresCeTour: 0,
     routeLongue: null,
@@ -79,7 +92,7 @@ function cloner(e) {
   return copie;
 }
 
-const PROGRES = new Set(['colonie', 'ville', 'route', 'achatDev', 'dev']);
+const PROGRES = new Set(['colonie', 'ville', 'route', 'bateau', 'achatDev', 'dev']);
 function noter(e, evenement) {
   if (e.phase === 'construction') evenement.special = true;
   e.journal.push({ n: e.journal.length, tour: e.tour, ...evenement });
@@ -114,7 +127,7 @@ function recevoirBanque(e, j, lot) {
 
 function majRouteLongue(e) {
   const t = L.topo(e);
-  for (const p of e.joueurs) p.longueur = longueurRoute(t, e.routes, e.batiments, p.id);
+  for (const p of e.joueurs) p.longueur = longueurRoute(t, e.routes, e.batiments, p.id, e.bateaux);
   const avant = e.routeLongue;
   e.routeLongue = attribuerRouteLongue(e.joueurs.map((p) => p.longueur), avant);
   if (e.routeLongue !== avant) {
@@ -131,9 +144,9 @@ function majArmee(e, j) {
   }
 }
 
-// On ne gagne que pendant son propre tour, donc jamais pendant une construction spéciale.
+// On ne gagne que lorsque c'est à soi de jouer : pendant son tour, ou pendant son tour jumelé.
 function verifierVictoire(e) {
-  if (e.tour === 0 || e.phase === 'fin' || e.phase === 'construction') return;
+  if (e.tour === 0 || e.phase === 'fin') return;
   if (L.pointsTotaux(e, e.actif) >= e.objectif) {
     e.phase = 'fin';
     e.gagnant = e.actif;
@@ -166,23 +179,29 @@ function commencerTour(e, j) {
   e.tour += 1;
   e.phase = 'lancer';
   e.des = null;
-  e.devJoueeCeTour = false;
-  e.offresCeTour = 0;
+  ouvrirTour(e);
   noter(e, { t: 'tour', j });
 }
+function ouvrirTour(e) {
+  e.devJoueeCeTour = false;
+  e.bateauDeplace = false;
+  e.offresCeTour = 0;
+}
 
-// Construction spéciale (5 ou 6 joueurs) : après chaque tour, les autres joueurs peuvent construire ou acheter
-// une carte, chacun à son tour de table, avec ce qu'ils ont en main. Ni échange, ni carte jouée.
-// Celui qui n'a de quoi rien construire est passé d'office ; `actif` est le joueur qui construit.
-function constructeurSuivant(e) {
-  const { file, apres } = e.speciale;
-  while (file.length) {
-    const j = file.shift();
-    if (L.constructionsPossibles(e, j).length === 0) continue;
-    e.actif = j;
-    e.phase = 'construction';
-    return;
-  }
+// Tours jumelés (5 ou 6 joueurs) : quand un joueur a fini, le troisième à sa gauche joue à son tour, sans lancer
+// les dés : construire, acheter, jouer une carte, échanger avec la banque, mais pas avec les autres joueurs.
+// Il peut gagner à ce moment-là. S'il n'a rien à faire, il est passé d'office.
+function ouvrirTourJumele(e, apres, ecart) {
+  const j = (apres + ecart) % e.joueurs.length;
+  ouvrirTour(e);
+  e.speciale = { apres };
+  e.actif = j;
+  e.phase = 'construction';
+  if (L.tourJumeleUtile(e, j) || L.pointsTotaux(e, j) >= e.objectif) noter(e, { t: 'jumele', j });
+  else finirTourJumele(e);
+}
+function finirTourJumele(e) {
+  const { apres } = e.speciale;
   e.speciale = null;
   commencerTour(e, (apres + 1) % e.joueurs.length);
 }
@@ -207,6 +226,10 @@ function produire(e, total) {
     }
   }
   noter(e, { t: 'production', total, gains, manque, bloque: L.productionBloquee(e, total) });
+  // Chaque colonie au bord de l'or donne une carte au choix, chaque ville deux. On choisit chacun son tour.
+  const n = e.joueurs.length;
+  const file = e.joueurs.map((_, i) => (e.actif + i) % n).filter((j) => due[j]?.or).map((j) => ({ j, n: due[j].or }));
+  e.or = file.length && taille(e.banque) > 0 ? file : null;
 }
 
 function volerCarte(e, j, cible, alea) {
@@ -216,6 +239,16 @@ function volerCarte(e, j, cible, alea) {
   main[r] -= 1;
   e.joueurs[j].ressources[r] += 1;
   noter(e, { t: 'vol', j, cible, prive: { joueurs: [j, cible], ressource: r } });
+}
+
+function volerParmi(e, j, victimes, alea) {
+  if (victimes.length > 1) {
+    e.victimes = victimes;
+    e.phase = 'vol';
+    return;
+  }
+  if (victimes.length === 1) volerCarte(e, j, victimes[0], alea);
+  finVoleur(e);
 }
 
 function finVoleur(e) {
@@ -240,6 +273,44 @@ function exigerActif(e, j) {
   exiger(e.actif === j, "Ce n'est pas ton tour.");
 }
 
+// Une route ou un bateau : mêmes moments, mêmes règles, seuls changent le prix et les emplacements.
+function poserVoie(e, joueur, arete, objet) {
+  const bateau = objet === 'bateau';
+  const un = bateau ? 'un bateau' : 'une route';
+  exigerActif(e, joueur);
+  exigerPhase(e, 'placementRoute', 'principal', 'construction', 'routesGratuites');
+  exiger(!bateau || L.marins(e), 'Pas de bateau dans cette partie.');
+  const p = e.joueurs[joueur];
+  exiger(p.pieces[objet] > 0, `Tu n'as plus de ${objet} en réserve.`);
+  const payante = e.phase === 'principal' || e.phase === 'construction';
+  if (payante) exiger(L.peutPayer(e, joueur, objet), `Ressources insuffisantes pour ${un}.`);
+  exiger((bateau ? L.aretesBateau : L.aretesRoute)(e, joueur).includes(arete), `Emplacement interdit pour ${un}.`);
+  if (payante) payerBanque(e, joueur, COUTS[objet]);
+  p.pieces[objet] -= 1;
+  e.routes[arete] = joueur;
+  if (bateau) e.bateaux[arete] = e.tour;
+  noter(e, { t: objet, j: joueur, arete, gratuit: !payante });
+  majRouteLongue(e);
+  if (e.phase === 'routesGratuites') {
+    e.routesGratuites -= 1;
+    if (e.routesGratuites === 0 || !L.voieGratuitePossible(e, joueur)) {
+      e.routesGratuites = 0;
+      e.phase = e.phaseRetour;
+      e.phaseRetour = null;
+    }
+  } else if (e.phase === 'placementRoute') {
+    e.placement.index += 1;
+    e.placement.dernierSommet = null;
+    if (e.placement.index < e.placement.ordre.length) {
+      e.actif = e.placement.ordre[e.placement.index];
+      e.phase = 'placementColonie';
+    } else {
+      e.placement = null;
+      commencerTour(e, e.premier);
+    }
+  }
+}
+
 // ---------------------------------------------------------------- actions
 
 const ACTIONS = {
@@ -252,7 +323,7 @@ const ACTIONS = {
     noter(e, { t: 'des', j: joueur, des, total });
     if (total !== 7) {
       produire(e, total);
-      e.phase = 'principal';
+      e.phase = e.or ? 'or' : 'principal';
       return;
     }
     e.phaseRetour = 'principal';
@@ -262,6 +333,23 @@ const ACTIONS = {
       if (n > LIMITE_MAIN) e.defausses[p.id] = Math.floor(n / 2);
     }
     e.phase = Object.keys(e.defausses).length ? 'defausse' : 'voleur';
+  },
+
+  choisirOr(e, { joueur, ressources }) {
+    exigerPhase(e, 'or');
+    exiger(e.or[0].j === joueur, "Ce n'est pas à toi de choisir.");
+    exiger(Array.isArray(ressources) && ressources.every(estRessource), 'Ressources invalides.');
+    const n = Math.min(e.or[0].n, taille(e.banque));
+    exiger(ressources.length === n, `Choisis ${n} carte${n > 1 ? 's' : ''}.`);
+    const lot = {};
+    for (const r of ressources) lot[r] = (lot[r] || 0) + 1;
+    exiger(contient(e.banque, lot), "La banque n'a pas ces cartes.");
+    recevoirBanque(e, joueur, lot);
+    noter(e, { t: 'or', j: joueur, lot });
+    e.or.shift();
+    if (e.or.length && taille(e.banque) > 0) return;
+    e.or = null;
+    e.phase = 'principal';
   },
 
   defausser(e, { joueur, cartes }) {
@@ -283,14 +371,17 @@ const ACTIONS = {
     exiger(L.hexesVoleur(e).includes(hex), 'Le voleur doit aller sur une autre tuile.');
     e.voleur = hex;
     noter(e, { t: 'voleur', j: joueur, hex });
-    const victimes = L.victimesPossibles(e, joueur, hex);
-    if (victimes.length > 1) {
-      e.victimes = victimes;
-      e.phase = 'vol';
-      return;
-    }
-    if (victimes.length === 1) volerCarte(e, joueur, victimes[0], alea);
-    finVoleur(e);
+    volerParmi(e, joueur, L.victimesPossibles(e, joueur, hex), alea);
+  },
+
+  // Marins : sur un 7 ou avec un chevalier, on déplace au choix le voleur ou le pirate.
+  deplacerPirate(e, { joueur, hex }, alea) {
+    exigerActif(e, joueur);
+    exigerPhase(e, 'voleur');
+    exiger(L.hexesPirate(e).includes(hex), 'Le pirate doit aller sur une autre case de mer.');
+    e.pirate = hex;
+    noter(e, { t: 'pirate', j: joueur, hex });
+    volerParmi(e, joueur, L.victimesPirate(e, joueur, hex), alea);
   },
 
   voler(e, { joueur, cible }, alea) {
@@ -313,6 +404,13 @@ const ACTIONS = {
     p.pieces.colonie -= 1;
     e.batiments[sommet] = { j: joueur, t: 'colonie' };
     noter(e, { t: 'colonie', j: joueur, sommet, gratuit: enPlacement });
+    // Première colonie sur une petite île : des points en plus, même si d'autres y sont déjà.
+    const { prime } = SCENARIOS[e.scenario];
+    const ile = L.ileDe(e, sommet);
+    if (prime && ile > 0 && !Object.entries(e.batiments).some(([s, b]) => b.j === joueur && Number(s) !== sommet && L.ileDe(e, s) === ile)) {
+      e.primes[sommet] = prime;
+      noter(e, { t: 'ile', j: joueur, sommet, ile, points: prime });
+    }
     if (enPlacement) {
       e.placement.dernierSommet = sommet;
       e.phase = 'placementRoute';
@@ -329,37 +427,22 @@ const ACTIONS = {
     majRouteLongue(e);
   },
 
-  construireRoute(e, { joueur, arete }) {
+  construireRoute: (e, { joueur, arete }) => poserVoie(e, joueur, arete, 'route'),
+  construireBateau: (e, { joueur, arete }) => poserVoie(e, joueur, arete, 'bateau'),
+
+  deplacerBateau(e, { joueur, de, vers }) {
     exigerActif(e, joueur);
-    exigerPhase(e, 'placementRoute', 'principal', 'construction', 'routesGratuites');
-    const p = e.joueurs[joueur];
-    exiger(p.pieces.route > 0, "Tu n'as plus de route en réserve.");
-    const payante = e.phase === 'principal' || e.phase === 'construction';
-    if (payante) exiger(L.peutPayer(e, joueur, 'route'), 'Ressources insuffisantes pour une route.');
-    exiger(L.aretesRoute(e, joueur).includes(arete), 'Emplacement interdit pour une route.');
-    if (payante) payerBanque(e, joueur, COUTS.route);
-    p.pieces.route -= 1;
-    e.routes[arete] = joueur;
-    noter(e, { t: 'route', j: joueur, arete, gratuit: !payante });
+    exigerPhase(e, 'principal', 'construction');
+    exiger(!e.bateauDeplace, 'Un seul bateau déplacé par tour.');
+    exiger(L.bateauxMobiles(e, joueur).includes(de), 'Ce bateau ne peut pas bouger.');
+    exiger(L.destinationsBateau(e, joueur, de).includes(vers), 'Le bateau ne peut pas aller là.');
+    e.routes[vers] = joueur;
+    e.bateaux[vers] = e.bateaux[de];
+    delete e.routes[de];
+    delete e.bateaux[de];
+    e.bateauDeplace = true;
+    noter(e, { t: 'deplaceBateau', j: joueur, de, arete: vers });
     majRouteLongue(e);
-    if (e.phase === 'routesGratuites') {
-      e.routesGratuites -= 1;
-      if (e.routesGratuites === 0 || p.pieces.route === 0 || L.aretesRoute(e, joueur).length === 0) {
-        e.routesGratuites = 0;
-        e.phase = e.phaseRetour;
-        e.phaseRetour = null;
-      }
-    } else if (e.phase === 'placementRoute') {
-      e.placement.index += 1;
-      e.placement.dernierSommet = null;
-      if (e.placement.index < e.placement.ordre.length) {
-        e.actif = e.placement.ordre[e.placement.index];
-        e.phase = 'placementColonie';
-      } else {
-        e.placement = null;
-        commencerTour(e, e.premier);
-      }
-    }
   },
 
   construireVille(e, { joueur, sommet }) {
@@ -389,7 +472,7 @@ const ACTIONS = {
 
   echangerBanque(e, { joueur, donne, recoit }) {
     exigerActif(e, joueur);
-    exigerPhase(e, 'principal');
+    exigerPhase(e, 'principal', 'construction');
     exiger(estRessource(donne) && estRessource(recoit), 'Ressource inconnue.');
     exiger(donne !== recoit, 'Impossible de recevoir la ressource donnée.');
     const n = L.tauxBanque(e, joueur)[donne];
@@ -473,7 +556,7 @@ const ACTIONS = {
     const retour = e.phase;
     retirerDev(e, joueur, 'routes');
     noter(e, { t: 'dev', j: joueur, type: 'routes' });
-    e.routesGratuites = Math.min(2, e.joueurs[joueur].pieces.route);
+    e.routesGratuites = Math.min(2, e.joueurs[joueur].pieces.route + (e.joueurs[joueur].pieces.bateau || 0));
     e.phaseRetour = retour;
     e.phase = 'routesGratuites';
   },
@@ -509,20 +592,18 @@ const ACTIONS = {
   finTour(e, { joueur }) {
     exigerActif(e, joueur);
     exigerPhase(e, 'principal');
-    if (!SCENARIOS[e.scenario].constructionSpeciale) { commencerTour(e, (joueur + 1) % e.joueurs.length); return; }
-    const n = e.joueurs.length;
-    e.speciale = { apres: joueur, file: Array.from({ length: n - 1 }, (_, i) => (joueur + 1 + i) % n) };
-    constructeurSuivant(e);
+    const { jumeau } = SCENARIOS[e.scenario];
+    if (jumeau) ouvrirTourJumele(e, joueur, jumeau);
+    else commencerTour(e, (joueur + 1) % e.joueurs.length);
   },
 
-  // Fin de ma construction spéciale : au joueur suivant, ou au tour suivant.
+  // Fin d'un tour jumelé.
   passer(e, { joueur }) {
     exigerActif(e, joueur);
     exigerPhase(e, 'construction');
-    constructeurSuivant(e);
+    finirTourJumele(e);
   },
 };
-const CONSTRUIRE = new Set(['construireRoute', 'construireColonie', 'construireVille', 'acheterDev']);
 
 export function appliquer(etat, action, alea) {
   try {
@@ -532,9 +613,9 @@ export function appliquer(etat, action, alea) {
     exiger(Number.isInteger(action.joueur) && etat.joueurs[action.joueur] !== undefined, 'Joueur inconnu.');
     const e = cloner(etat);
     ACTIONS[action.type](e, action, alea);
-    // Plus rien à construire : la construction spéciale se termine toute seule.
-    if (e.phase === 'construction' && CONSTRUIRE.has(action.type) && !L.constructionsPossibles(e, e.actif).length) constructeurSuivant(e);
     verifierVictoire(e);
+    // Plus rien à faire : le tour jumelé se termine tout seul.
+    if (e.phase === 'construction' && etat.phase !== 'principal' && !L.tourJumeleUtile(e, e.actif)) finirTourJumele(e);
     if (etat.tour > 0 && e.tour > etat.tour) verifierSaturation(e);
     return { ok: true, etat: e };
   } catch (err) {
@@ -584,16 +665,23 @@ export function anomalies(e) {
   for (const p of e.joueurs) {
     const bat = Object.values(e.batiments).filter((b) => b.j === p.id);
     const compte = {
-      route: Object.values(e.routes).filter((x) => x === p.id).length,
+      route: Object.entries(e.routes).filter(([a, x]) => x === p.id && e.bateaux[a] === undefined).length,
+      bateau: Object.keys(e.bateaux).filter((a) => e.routes[a] === p.id).length,
       colonie: bat.filter((b) => b.t === 'colonie').length,
       ville: bat.filter((b) => b.t === 'ville').length,
     };
-    for (const k of Object.keys(compte)) {
+    for (const k of Object.keys(sc.pieces)) {
       if (p.pieces[k] < 0 || p.pieces[k] + compte[k] !== sc.pieces[k]) pb.push(`${p.nom} : pièces ${k} incohérentes`);
     }
   }
   for (const s of Object.keys(e.batiments)) {
     if (t.sommets[s].voisins.some((v) => e.batiments[v])) pb.push(`règle de distance violée en ${s}`);
   }
+  for (const a of Object.keys(e.routes)) {
+    const bon = e.bateaux[a] === undefined ? L.bordDeTerre(e, a) : L.bordDeMer(e, a);
+    if (!bon) pb.push(`voie mal placée en ${a}`);
+  }
+  if (Object.keys(e.bateaux).some((a) => e.routes[a] === undefined)) pb.push('bateau sans joueur');
+  if (sc.marins && (e.plateau.terrains[e.pirate] !== 'mer' || e.plateau.terrains[e.voleur] === 'mer')) pb.push('pirate ou voleur mal placé');
   return pb;
 }

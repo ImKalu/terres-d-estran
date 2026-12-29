@@ -3,7 +3,7 @@
 // partie.etat est l'état réel, sauvegardé aussitôt. etatVu est l'état affiché : il n'est mis à jour
 // qu'une fois les animations jouées. Pendant ce temps (`occupe`), personne ne peut agir.
 import { creerPartie, appliquer, vue } from '../moteur/moteur.js';
-import { SCENARIO_BASE, scenarioPour } from '../plateau/base.js';
+import { SCENARIOS, scenarioPour } from '../plateau/base.js';
 import { aleaCrypto } from '../moteur/alea.js';
 import { RESSOURCES, contient } from '../moteur/constantes.js';
 import * as L from '../moteur/lecture.js';
@@ -15,10 +15,12 @@ import { creerPlateau } from './plateau.js';
 import * as P from './panneaux.js';
 import * as D from './dialogues.js';
 import { echapper, lot, phrase } from './textes.js';
-import { VITESSES, REFLEXION, LECTURE_OFFRE, LECTURE_RESULTAT, DELAI_CONSTRUCTION, APPEL, pause, mouvementReduit } from './temps.js';
+import { VITESSES, REFLEXION, LECTURE_OFFRE, LECTURE_RESULTAT, APPEL, pause, mouvementReduit } from './temps.js';
 import { sceneDes, envolee, positionJoueur, rangerScenes } from './scenes.js';
 import { brancherSons, jouer, varier, appliquerMusique, etatSons } from './sons.js';
 import { brancherInstallation, conseilInstallation, installer as installerJeu } from './installation.js';
+import { THEMES, choix as pieces } from './themes.js';
+import { jouerIntro } from './intro.js';
 import { sauverPartie, chargerPartie, sauverReglages, chargerReglages } from './sauvegarde.js';
 
 const HUMAIN = 0;
@@ -26,16 +28,22 @@ const $ = (id) => document.getElementById(id);
 const alea = aleaCrypto();
 
 const reglages = {
-  nom: 'Toi', couleur: 'carmin', niveaux: ['moyen', 'moyen', 'moyen', 'aucun', 'aucun'], objectif: 10, vitesse: 'normale',
-  vue3d: false, focus: true, musique: true, effets: true,
+  nom: 'Toi', couleur: 'carmin', theme: 'village', marins: false, objectif: 10, objectifMarins: 14, vitesse: 'normale',
+  niveaux: ['moyen', 'moyen', 'moyen', 'moyen', 'moyen'], vue3d: false, focus: true, musique: true, effets: true,
   ...chargerReglages(),
 };
 // stats et journal : plié = true. infos (téléphone) et pieces (ordinateur) : ouvert = true.
 reglages.plis = { stats: true, journal: false, infos: false, pieces: {}, ...reglages.plis };
-// Anciens réglages : le nombre de joueurs était à part. À 3 joueurs, Oriane ne joue pas.
-if (reglages.nb === 3 && !reglages.niveaux.includes('aucun')) reglages.niveaux[2] = 'aucun';
+// Anciens réglages : un bot qui ne jouait pas était au niveau « aucun ». Le nombre de joueurs est maintenant à part.
+if (!reglages.joueurs) {
+  if (reglages.nb === 3 && !reglages.niveaux.includes('aucun')) reglages.niveaux[2] = 'aucun';
+  const absents = D.NOMS_BOTS.filter((_, k) => (reglages.niveaux[k] ?? 'aucun') === 'aucun').length;
+  reglages.joueurs = chargerReglages().niveaux ? Math.max(3, D.NOMS_BOTS.length - absents + 1) : 4;
+}
 delete reglages.nb;
-reglages.niveaux = D.NOMS_BOTS.map((_, i) => reglages.niveaux[i] ?? 'aucun'); // d'autres bots ont été ajoutés depuis
+reglages.niveaux = D.NOMS_BOTS.map((_, i) => (NIVEAUX[reglages.niveaux[i]] ? reglages.niveaux[i] : 'moyen'));
+if (!THEMES[reglages.theme]) reglages.theme = 'village';
+pieces.theme = reglages.theme;
 
 let partie = null; // { etat, meta }
 let etatVu = null;
@@ -49,12 +57,10 @@ let minuterie = null;
 let resultatOffre = false; // la feuille montre l'issue d'un échange terminé
 let offreDepuis = 0;
 let finMontree = false;
-let minute = null; // début du délai laissé pour construire hors tour ; null dès que je fais un geste
-let mainRefusee = null; // main avec laquelle j'ai passé : inutile de me redemander tant qu'elle n'a pas changé
 let sauvegardeOk = true;
 
 function uiVide() {
-  return { mode: null, panneau: null, dev: null, joueur: null, lot: {}, donne: {}, recoit: {}, fantome: null, fantomeDepuis: 0 };
+  return { mode: null, panneau: null, dev: null, joueur: null, lot: {}, donne: {}, recoit: {}, fantome: null, fantomeDepuis: 0, bateau: null };
 }
 // Téléphones (dans les deux sens) et petites tablettes : même seuil que la feuille de style.
 const PETIT = matchMedia('(max-width: 999px), (max-height: 520px)');
@@ -77,23 +83,40 @@ function maj(el, html) {
 // cliquable directement ; un bouton du bas permet de n'afficher qu'un type de construction.
 function ciblesPour(v) {
   if (occupe || !L.joueursAttendus(v).includes(HUMAIN)) return [];
-  const lieux = {
-    route: (discret) => ({ type: 'arete', objet: 'route', discret, ids: L.aretesRoute(v, HUMAIN) }),
-    colonie: (discret) => ({ type: 'sommet', objet: 'colonie', discret, ids: L.sommetsColonie(v, HUMAIN) }),
-    ville: (discret) => ({ type: 'sommet', objet: 'ville', discret, ids: L.sommetsVille(v, HUMAIN) }),
+  const { pieces: reste } = v.joueurs[HUMAIN];
+  const places = {
+    route: () => (reste.route > 0 ? L.aretesRoute(v, HUMAIN) : []), bateau: () => (reste.bateau > 0 ? L.aretesBateau(v, HUMAIN) : []),
+    colonie: () => L.sommetsColonie(v, HUMAIN), ville: () => L.sommetsVille(v, HUMAIN), mobile: () => L.bateauxMobiles(v, HUMAIN),
+  };
+  const lieu = (objet, discret) => ({ type: ['colonie', 'ville'].includes(objet) ? 'sommet' : 'arete', objet, discret, ids: places[objet]() });
+  // Le long d'une côte, une même arête accepte une route ou un bateau : un seul repère, on choisit ensuite.
+  const voies = (objets, discret) => {
+    const [a, b] = objets.map((o) => lieu(o, discret));
+    return b ? [a, { ...b, ids: b.ids.filter((x) => !a.ids.includes(x)) }] : [a];
   };
   switch (v.phase) {
-    case 'placementColonie': return [lieux.colonie(false)];
+    case 'placementColonie': return [lieu('colonie', false)];
     case 'placementRoute':
-    case 'routesGratuites': return [lieux.route(false)];
-    case 'voleur': return [{ type: 'hex', objet: 'voleur', discret: false, ids: L.hexesVoleur(v) }];
+    case 'routesGratuites': return voies(['route', 'bateau'], false);
+    case 'voleur': return [{ type: 'hex', objet: 'voleur', discret: false, ids: L.hexesVoleur(v) }, { type: 'hex', objet: 'pirate', discret: false, ids: L.hexesPirate(v) }];
     case 'principal':
-    case 'construction':
-      if (ui.mode) return [lieux[ui.mode](false)];
+    case 'construction': {
+      if (ui.mode === 'deplacer') return [{ type: 'arete', objet: 'mobile', discret: false, ids: [ui.bateau] }, { type: 'arete', objet: 'bateau', discret: false, ids: L.destinationsBateau(v, HUMAIN, ui.bateau) }];
+      if (ui.mode) return [lieu(ui.mode, false)];
       if (ui.panneau || ui.dev) return [];
-      return Object.keys(lieux).filter((o) => P.empechement(v, HUMAIN, o) === null).map((o) => lieux[o](true));
+      const permis = ['route', 'bateau', 'colonie', 'ville'].filter((o) => P.empechement(v, HUMAIN, o) === null);
+      const enVoie = permis.filter((o) => o === 'route' || o === 'bateau');
+      return [...(enVoie.length ? voies(enVoie, true) : []), ...permis.filter((o) => !enVoie.includes(o)).map((o) => lieu(o, true)), lieu('mobile', true)];
+    }
     default: return [];
   }
+}
+// L'autre sorte de voie possible sur cette arête, ou null.
+function autreVoie(v, arete, objet) {
+  if (ui.mode || !['route', 'bateau'].includes(objet)) return null;
+  const autre = objet === 'route' ? 'bateau' : 'route';
+  if (!(v.joueurs[HUMAIN].pieces[autre] > 0) || !(autre === 'route' ? L.aretesRoute : L.aretesBateau)(v, HUMAIN).includes(arete)) return null;
+  return ['placementRoute', 'routesGratuites'].includes(v.phase) || P.empechement(v, HUMAIN, autre) === null ? autre : null;
 }
 
 function rendre() {
@@ -104,6 +127,7 @@ function rendre() {
   plateau.maj(v, ciblesPour(v), ui.fantome);
   $('joueurs').dataset.n = v.joueurs.length;
   $('jeu').classList.toggle('tablee', v.joueurs.length > 4);
+  $('jeu').classList.toggle('marins', L.marins(v));
   $('joueurs').classList.toggle('deplie', PETIT.matches ? plis.infos : v.joueurs.some((p) => plis.pieces[p.id]));
   maj($('joueurs'), P.joueurs(v, meta, { desVus, plis, compact: PETIT.matches }));
   maj($('outils'), P.outils(reglages));
@@ -113,9 +137,7 @@ function rendre() {
   maj($('penurie'), penurie);
   maj($('main'), P.main(v, HUMAIN));
   maj($('cartes'), P.cartesDev(v, HUMAIN, ui.dev));
-  const duree = delaiConstruction();
-  $('actions').classList.remove('sans-minute');
-  maj($('actions'), P.actions(v, HUMAIN, ui.mode, occupe, minute === null ? null : { duree, ecoule: Math.min(duree, Math.round(performance.now() - minute)) }));
+  maj($('actions'), P.actions(v, HUMAIN, ui.mode, occupe));
   maj($('consigne'), P.consigne(v, meta, { ...ui, occupe, compact: PETIT.matches }));
   $('consigne').classList.toggle('a-toi', !occupe && L.joueursAttendus(v).includes(HUMAIN));
   $('jeu').classList.toggle('occupe', occupe);
@@ -162,17 +184,18 @@ const taireAppel = () => { clearTimeout(finAppel); $('appel').classList.remove('
 const estMonTour = (e) => e.phase !== 'fin' && e.actif === HUMAIN;
 function annoncerMonTour(e) {
   if (e.phase === 'placementColonie') appeler('C’est à votre tour', e.placement.index < e.joueurs.length ? 'Première colonie à placer' : 'Deuxième colonie à placer');
+  else if (e.phase === 'construction') appeler('Tour sans dés', 'Construis, change à la banque, joue une carte');
   else appeler('C’est à votre tour', PETIT.matches ? 'Lance les dés' : '<kbd>Espace</kbd> pour lancer les dés');
 }
 
 // ---------------------------------------------------------------- mise en scène
 
-const RACONTER = new Set(['route', 'colonie', 'ville', 'achatDev', 'banque', 'dev', 'vol', 'voleur', 'defausse', 'routeLongue', 'armee', 'saturation', 'victoire']);
+const RACONTER = new Set(['route', 'bateau', 'deplaceBateau', 'colonie', 'ile', 'pirate', 'or', 'ville', 'achatDev', 'banque', 'dev', 'vol', 'voleur', 'defausse', 'routeLongue', 'armee', 'saturation', 'victoire']);
 
 // Résume en une ligne ce qui vient de se passer, du point de vue de l'humain.
 function raconter(v, evenements, avant) {
   const phrases = evenements.filter((ev) => RACONTER.has(ev.t)
-    && !(ev.t === 'voleur' && evenements.some((x) => x.t === 'vol'))).map((ev) => phrase(v, ev, HUMAIN));
+    && !(['voleur', 'pirate'].includes(ev.t) && evenements.some((x) => x.t === 'vol'))).map((ev) => phrase(v, ev, HUMAIN));
   const perte = evenements.some((ev) => (ev.t === 'vol' && ev.cible === HUMAIN) || (ev.t === 'dev' && ev.pris?.[HUMAIN]));
   const epuisees = RESSOURCES.filter((r) => v.banque[r] === 0 && avant.banque[r] > 0);
   if (epuisees.length) phrases.push(`La banque n’a plus de ${epuisees.map((r) => jetonRessource(r)).join('')}`);
@@ -181,7 +204,7 @@ function raconter(v, evenements, avant) {
 
 function annoncerLancer({ des, total }, production) {
   const lancer = `<span class="lancer">${des.map(P.face).join('')}</span><b class="nombre">${total}</b>`;
-  if (total === 7) { annoncer(`${lancer} Le voleur se déplace`, 'grave'); return; }
+  if (total === 7) { annoncer(`${lancer} ${partie.etat.pirate === null ? 'Le voleur se déplace' : 'Voleur ou pirate ?'}`, 'grave'); return; }
   const mien = production?.gains[HUMAIN] || {};
   const perdu = production?.bloque?.[HUMAIN];
   const gains = RESSOURCES.filter((r) => mien[r]).map((r) => `<span class="plus-un">${jetonRessource(r)}+${mien[r]}</span>`).join('');
@@ -241,8 +264,15 @@ async function jouerScenes(evenements, apres, vivant) {
       const s = evenements.find((x) => x.t === 'colonie').sommet;
       etatVu = apres;
       rendre();
-      await envolee(L.topo(apres).sommets[s].hexes.filter((h) => apres.plateau.terrains[h] !== 'desert').map((h) => (
+      await envolee(L.topo(apres).sommets[s].hexes.filter((h) => RESSOURCES.includes(apres.plateau.terrains[h])).map((h) => (
         { html: puceVolante(apres.plateau.terrains[h]), de: plateau.centreHex(h), vers: positionJoueur(ev.j, HUMAIN, apres.plateau.terrains[h]) })), f);
+    } else if (ev.t === 'or') {
+      const total = apres.des[0] + apres.des[1];
+      const h = L.topo(apres).hexes.find((x) => apres.plateau.terrains[x.id] === 'or' && apres.plateau.jetons[x.id] === total && x.id !== apres.voleur
+        && x.sommets.some((s) => apres.batiments[s]?.j === ev.j));
+      const cartes = RESSOURCES.flatMap((r) => Array(ev.lot[r] || 0).fill(r));
+      cartes.forEach((_, i) => jouer('gain', { vitesse: [1.26, 1.5][i % 2], delai: (700 + i * 130) * f, volume: ev.j === HUMAIN ? 1 : 0.4 }));
+      if (h) await envolee(cartes.map((r) => ({ html: puceVolante(r), de: plateau.centreHex(h.id), vers: positionJoueur(ev.j, HUMAIN, r) })), f);
     } else if (ev.t === 'vol') {
       const r = ev.prive?.ressource;
       await pause(500 * f);
@@ -255,21 +285,9 @@ async function jouerScenes(evenements, apres, vivant) {
   }
 }
 
-// Construction hors tour : le jeu ne s'arrête pour moi que si ma main a changé depuis mon dernier refus.
-const maConstruction = (e) => e.phase === 'construction' && e.actif === HUMAIN;
-const maMain = (e) => JSON.stringify([e.joueurs[HUMAIN].ressources, e.pioche.length > 0]);
-const delaiConstruction = () => Math.round(DELAI_CONSTRUCTION * Math.max(0.6, facteur()));
-function arreterMinute() {
-  if (minute === null) return;
-  minute = null;
-  clearTimeout(minuterie);
-  $('actions').classList.add('sans-minute'); // sans redessiner : un appui est peut-être en cours sur un bouton
-}
-
 async function changer(etat) {
   clearTimeout(minuterie);
   const avant = partie.etat;
-  if (maConstruction(etat) && !maConstruction(avant) && maMain(etat) === mainRefusee) etat = appliquer(etat, { type: 'passer', joueur: HUMAIN }, alea).etat;
   partie.etat = etat;
   if (!sauverPartie(partie) && sauvegardeOk) {
     sauvegardeOk = false;
@@ -290,7 +308,7 @@ async function changer(etat) {
   } else {
     occupe = true;
     // Suivi des constructions : la vue s'approche avant que la pièce adverse ne se pose.
-    const pose = evenements.find((ev) => ['route', 'colonie', 'ville', 'voleur'].includes(ev.t));
+    const pose = evenements.find((ev) => ['route', 'bateau', 'deplaceBateau', 'colonie', 'ville', 'voleur', 'pirate'].includes(ev.t));
     if (pose && pose.j !== HUMAIN && reglages.focus && !mouvementReduit()) {
       rendre();
       plateau.viser(pose, 600 * facteur());
@@ -299,9 +317,9 @@ async function changer(etat) {
       plateau.camera.revenir(1150 * facteur() + 250, 600 * facteur());
     }
     // Le vol et le déplacement du voleur se voient mieux si le plateau est déjà à jour.
-    if (voir('voleur') || voir('vol')) etatVu = etat;
+    if (voir('voleur') || voir('pirate') || voir('vol')) etatVu = etat;
     rendre();
-    if (evenements.some((ev) => ['des', 'depart', 'vol'].includes(ev.t))) await jouerScenes(evenements, etat, vivant);
+    if (evenements.some((ev) => ['des', 'depart', 'vol', 'or'].includes(ev.t))) await jouerScenes(evenements, etat, vivant);
     if (!vivant()) return;
     if (['echange', 'offreRefusee', 'offreAnnulee'].some(voir) && !(voir('offreRefusee') && P.suiviOffre(v).j === HUMAIN)) {
       etatVu = etat;
@@ -317,15 +335,12 @@ async function changer(etat) {
   }
   etatVu = etat;
   occupe = false;
-  const aMoiHorsTour = maConstruction(etat) && !maConstruction(avant);
-  minute = aMoiHorsTour ? performance.now() : null;
   // Mon offre n'a tenté personne : la fenêtre reste ouverte pour en proposer une autre.
   if (voir('offreRefusee') && P.suiviOffre(v).j === HUMAIN) ui = { ...uiVide(), panneau: 'refusee' };
   rendre();
   if (facteur() > 0 || evenements.some((ev) => ev.j === HUMAIN)) sonner(evenements);
-  const nouveauTour = estMonTour(etat) && (voir('tour') || (etat.phase === 'placementColonie' && !estMonTour(avant)));
+  const nouveauTour = estMonTour(etat) && (voir('tour') || voir('jumele') || (etat.phase === 'placementColonie' && !estMonTour(avant)));
   if (nouveauTour) { plateau.camera.revenir(0, 450); annoncerMonTour(etat); }
-  if (aMoiHorsTour) jouer('offre', { volume: 0.7 });
   planifier();
 }
 
@@ -333,9 +348,11 @@ async function changer(etat) {
 function sonner(evenements) {
   for (const ev of evenements) {
     if (ev.t === 'route') jouer('piece', { vitesse: 1.22 * varier(0.05), volume: 0.85 });
+    else if (ev.t === 'bateau' || ev.t === 'deplaceBateau') jouer('piece', { vitesse: 0.86 * varier(0.05), volume: 0.85 });
     else if (ev.t === 'colonie') jouer('piece', { vitesse: varier(0.05) });
+    else if (ev.t === 'ile') [1, 1.26, 1.5, 2].forEach((vitesse, i) => jouer('gain', { vitesse, delai: 260 + i * 110, volume: ev.j === HUMAIN ? 1 : 0.6 }));
     else if (ev.t === 'ville') jouer('ville');
-    else if (ev.t === 'voleur') jouer('voleur');
+    else if (ev.t === 'voleur' || ev.t === 'pirate') jouer('voleur', { vitesse: ev.t === 'pirate' ? 0.82 : 1 });
     else if (ev.t === 'achatDev') jouer('carte2');
     else if (ev.t === 'dev' || ev.t === 'defausse' || ev.t === 'banque') jouer('carteposee', { vitesse: varier() });
     else if (ev.t === 'offre') jouer('offre');
@@ -358,15 +375,14 @@ function installer(p) {
   occupe = false;
   resultatOffre = false;
   offreDepuis = performance.now();
-  minute = null;
-  mainRefusee = null;
   finMontree = p.etat.phase === 'fin';
   dessinerPlateau();
 }
 
 function dessinerPlateau() {
   plateau?.fermer();
-  plateau = creerPlateau($('plateau'), partie.etat, surPlateau, { vue3d: reglages.vue3d, compact: PETIT.matches });
+  plateau = creerPlateau($('plateau'), partie.etat, surPlateau, { vue3d: reglages.vue3d, compact: PETIT.matches, theme: reglages.theme,
+    surSens: () => { if (enJeu() && $('passer').hidden) { dessinerPlateau(); rendre(); } } });
   approche = false;
 }
 
@@ -395,22 +411,10 @@ function planifier() {
   const bot = attendus.find((j) => j !== HUMAIN);
   if (bot !== undefined) {
     minuterie = setTimeout(() => {
-      // Les bots qui renoncent à construire hors tour ne font attendre personne : on enchaîne jusqu'à une vraie action.
-      let e = partie.etat;
-      let r;
-      let suivant = bot;
-      do {
-        r = jouerBot(e, suivant, meta.niveaux[suivant], alea, compteur);
-        if (r.incident) console.warn('Bot rattrapé :', r.incident);
-        e = r.etat;
-        suivant = e.actif;
-      } while (r.action.type === 'passer' && e.phase === 'construction' && suivant !== HUMAIN);
-      changer(e);
+      const r = jouerBot(partie.etat, bot, meta.niveaux[bot], alea, compteur);
+      if (r.incident) console.warn('Bot rattrapé :', r.incident);
+      changer(r.etat);
     }, REFLEXION[etat.phase] * f * (etat.joueurs.length > 4 ? 0.7 : 1)); // à 5 ou 6, on attend déjà plus longtemps son tour
-    return;
-  }
-  if (minute !== null) {
-    minuterie = setTimeout(() => COMMANDES.passer(), Math.max(0, delaiConstruction() - (performance.now() - minute)));
     return;
   }
   // Offre que je ne peux pas accepter : elle reste affichée le temps d'être lue, puis passe seule.
@@ -434,8 +438,23 @@ function quitterApproche(delai) {
 function surPlateau(type, id, objet) {
   if (occupe) return;
   if (type === 'annuler') { if (ui.fantome) { annulerFantome(); jouer('clic'); } return; }
+  if (objet === 'mobile') { // un bateau à moi : on choisit où l'envoyer ; le toucher encore le laisse là
+    ui = ui.mode === 'deplacer' ? uiVide() : { ...uiVide(), mode: 'deplacer', bateau: id };
+    jouer('clic');
+    taireAppel();
+    quitterApproche(80);
+    rendre();
+    return;
+  }
+  if (type === 'basculer') {
+    ui.fantome = { ...ui.fantome, objet, autre: ui.fantome.objet };
+    ui.fantomeDepuis = performance.now();
+    jouer('clic');
+    rendre();
+    return;
+  }
   if (type !== 'valider') {
-    ui.fantome = { type, id, objet };
+    ui.fantome = { type, id, objet, autre: type === 'arete' ? autreVoie(vue(partie.etat, HUMAIN), id, objet) : null, loin: PETIT.matches && !reglages.focus };
     jouer('clic');
     taireAppel();
     ui.fantomeDepuis = performance.now();
@@ -446,8 +465,9 @@ function surPlateau(type, id, objet) {
   // Un double-clic involontaire ne doit pas valider la pose.
   if (!ui.fantome || performance.now() - ui.fantomeDepuis < 280) return;
   const f = ui.fantome;
+  if (ui.mode === 'deplacer') { agir('deplacerBateau', { de: ui.bateau, vers: f.id }); return; }
   const [action, cle] = {
-    route: ['construireRoute', 'arete'], colonie: ['construireColonie', 'sommet'],
+    route: ['construireRoute', 'arete'], bateau: ['construireBateau', 'arete'], pirate: ['deplacerPirate', 'hex'], colonie: ['construireColonie', 'sommet'],
     ville: ['construireVille', 'sommet'], voleur: ['deplacerVoleur', 'hex'],
   }[f.objet];
   agir(action, { [cle]: f.id });
@@ -470,7 +490,7 @@ function basculer(cle) {
 const COMMANDES = {
   lancer: () => agir('lancer'),
   finTour: () => agir('finTour'),
-  passer() { mainRefusee = maMain(partie.etat); agir('passer'); },
+  passer: () => agir('passer'),
   batir(o) {
     if (occupe) return;
     const refus = P.empechement(vue(partie.etat, HUMAIN), HUMAIN, o);
@@ -481,7 +501,7 @@ const COMMANDES = {
   },
   echanger() {
     if (occupe) return;
-    if (partie.etat.actif !== HUMAIN || partie.etat.phase !== 'principal') { annoncer('Tu peux échanger pendant ton tour, après les dés.', 'erreur'); return; }
+    if (partie.etat.actif !== HUMAIN || !['principal', 'construction'].includes(partie.etat.phase)) { annoncer('Tu peux échanger pendant ton tour, après les dés.', 'erreur'); return; }
     ui = { ...uiVide(), panneau: ui.panneau === 'echange' ? null : 'echange' };
     rendre();
   },
@@ -506,11 +526,12 @@ const COMMANDES = {
   jouerChevalier: () => agir('jouerChevalier'),
   jouerRoutes: () => agir('jouerRoutes'),
   monopole: (r) => agir('jouerMonopole', { ressource: r }),
+  choisirOr: () => agir('choisirOr', { ressources: Object.entries(ui.lot).flatMap(([r, n]) => Array(n).fill(r)) }),
   innovation: () => agir('jouerInnovation', { ressources: Object.entries(ui.lot).flatMap(([r, n]) => Array(n).fill(r)) }),
   plier(nom) { reglages.plis[nom] = !reglages.plis[nom]; memoriser(); },
   pieces(j) { reglages.plis.pieces[j] = !reglages.plis.pieces[j]; memoriser(); },
   infosJoueurs() { reglages.plis.infos = !reglages.plis.infos; memoriser(); },
-  couts: () => ouvrir(D.couts()),
+  couts: () => ouvrir(D.couts(L.marins(partie.etat))),
   musique: () => basculer('musique'),
   effets: () => basculer('effets'),
   focus() { basculer('focus'); annoncer(reglages.focus ? 'La vue suivra les constructions des autres joueurs.' : 'La vue ne bouge plus toute seule.'); },
@@ -522,20 +543,18 @@ const COMMANDES = {
     jouer('clic');
   },
   // Écran de départ
-  niveauBot(i) { reglages.niveaux[i] = D.niveauSuivant(reglages.niveaux, Number(i)); actualiserAccueil(); if (ileAMontrer() !== ileMontree) montrerVitrine(); },
+  niveauBot(i) { reglages.niveaux[i] = D.niveauSuivant(reglages.niveaux[i]); actualiserAccueil(); },
   objectif(d) {
-    const { min, max } = SCENARIO_BASE.objectif;
-    $('reglages').elements.objectif.value = Math.min(max, Math.max(min, Number($('reglages').elements.objectif.value) + Number(d)));
+    const cle = reglages.marins ? 'objectifMarins' : 'objectif';
+    const { min, max } = SCENARIOS[scenarioVoulu()].objectif;
+    reglages[cle] = Math.min(max, Math.max(min, reglages[cle] + Number(d)));
     actualiserAccueil();
   },
-  faceReglages() {
-    const f = $('reglages');
-    const ouvert = f.classList.toggle('retournee');
-    f.querySelector('.face-partie').inert = ouvert;
-    f.querySelector('.face-reglages').inert = !ouvert;
-    f.querySelector('.carre').setAttribute('aria-expanded', String(ouvert));
-    f.querySelector('.carre').setAttribute('aria-label', ouvert ? 'Revenir à la partie' : 'Réglages');
+  onglet(nom) {
+    for (const b of document.querySelectorAll('.onglets [role="tab"]')) b.setAttribute('aria-selected', String(b.dataset.val === nom));
+    for (const p of document.querySelectorAll('.page')) p.inert = p.dataset.page !== nom;
   },
+  revoirIntro: () => montrerIntro(),
   zoomPlus: () => plateau.camera.zoomer(1.25),
   zoomMoins: () => plateau.camera.zoomer(0.8),
   tiroir() { $('jeu').classList.toggle('tiroir'); },
@@ -570,7 +589,7 @@ const RACCOURCIS = {
   enter: () => { if (ui.fantome) surPlateau('valider'); },
   escape() { if (ui.fantome) annulerFantome(); else if (ui.mode || ui.panneau || ui.dev || ui.joueur !== null) COMMANDES.fermer(); else $('jeu').classList.remove('tiroir'); },
   t: () => cliquer('#actions :is([data-act="finTour"], [data-act="passer"])'),
-  r: () => COMMANDES.batir('route'), c: () => COMMANDES.batir('colonie'), v: () => COMMANDES.batir('ville'), d: () => COMMANDES.batir('developpement'),
+  r: () => COMMANDES.batir('route'), b: () => { if (L.marins(partie.etat)) COMMANDES.batir('bateau'); }, c: () => COMMANDES.batir('colonie'), v: () => COMMANDES.batir('ville'), d: () => COMMANDES.batir('developpement'),
   e: () => COMMANDES.echanger(),
   o: () => cliquer('#feuille.ouverte [data-act="repondre"][data-val="1"]'),
   n: () => cliquer('#feuille.ouverte [data-act="repondre"][data-val="0"]'),
@@ -580,7 +599,6 @@ const RACCOURCIS = {
 let espaceTraite = false;
 let tabulation = false; // le joueur se déplace de bouton en bouton avec Tab
 document.addEventListener('pointerdown', () => { tabulation = false; }, { capture: true });
-for (const geste of ['pointerdown', 'keydown', 'wheel']) document.addEventListener(geste, arreterMinute, { capture: true, passive: true });
 document.addEventListener('keydown', (ev) => {
   if (ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const cible = ev.target;
@@ -617,27 +635,30 @@ function montrerFin() {
   ouvrir(D.fin(partie.etat, HUMAIN), (choix) => { if (choix === 'nouvelle') montrerAccueil(); });
 }
 
-// L'île de l'écran de départ : celle de la partie en cours, sinon une île neuve où les bots se sont installés.
-// À 5 ou 6 joueurs, c'est la grande île : elle change dès que le nombre de joueurs le demande.
+// L'île de l'écran de départ : celle de la partie en cours, puis, dès qu'on touche à un réglage, celle qui attend :
+// variante, nombre de joueurs, pièces et couleurs choisis. Les bots s'y sont déjà installés.
 let vitrine = null;
-let ileMontree = null;
+let menuTouche = false;
 const ilesNeuves = {};
-const nbBots = () => reglages.niveaux.filter((n) => n !== 'aucun').length;
+const nbBots = () => reglages.joueurs - 1;
+const scenarioVoulu = () => scenarioPour(reglages.joueurs, reglages.marins);
 function ileAMontrer() {
-  const voulue = scenarioPour(nbBots() + 1);
-  if (partie && (partie.etat.phase !== 'fin' || partie.etat.scenario === voulue)) return partie.etat;
-  if (!ilesNeuves[voulue]) {
-    let e = creerPartie({ joueurs: [reglages.couleur, ...couleursBots(reglages.couleur, nbBots())].map((couleur, i) => ({ nom: `${i}`, couleur })), objectif: 10 }, alea);
-    while (e.phase.startsWith('placement')) e = jouerBot(e, e.actif, 'moyen', alea, {}).etat;
-    ilesNeuves[voulue] = e;
+  if (partie && !menuTouche && partie.etat.phase !== 'fin') return partie.etat;
+  const voulue = scenarioVoulu();
+  const couleurs = [reglages.couleur, ...couleursBots(reglages.couleur, nbBots())];
+  const cle = `${voulue}${reglages.joueurs}`;
+  if (!ilesNeuves[cle]) {
+    let e = creerPartie({ joueurs: couleurs.map((couleur, i) => ({ nom: `${i}`, couleur })), scenario: voulue }, alea);
+    while (e.phase.startsWith('placement')) e = jouerBot(e, e.actif, 'fort', alea, {}).etat;
+    ilesNeuves[cle] = e;
   }
-  return ilesNeuves[voulue];
+  const e = ilesNeuves[cle];
+  return { ...e, joueurs: e.joueurs.map((p, i) => ({ ...p, couleur: couleurs[i] })) };
 }
 function montrerVitrine() {
   fermerVitrine();
   const etat = ileAMontrer();
-  ileMontree = etat;
-  vitrine = creerPlateau($('vitrine'), etat, () => {}, { vue3d: reglages.vue3d, compact: PETIT.matches });
+  vitrine = creerPlateau($('vitrine'), etat, () => {}, { vue3d: reglages.vue3d, compact: PETIT.matches, theme: reglages.theme, surSens: () => { if (!enJeu()) montrerVitrine(); } });
   vitrine.maj(vue(etat, HUMAIN), [], null);
 }
 function fermerVitrine() {
@@ -666,27 +687,42 @@ function montrerAccueil() {
   $('accueil').scrollTop = 0;
   const form = $('reglages');
   form.addEventListener('input', (ev) => {
-    if (ev.target.name === 'vue') { reglages.vue3d = ev.target.value === '3d'; montrerVitrine(); }
+    const { name, value } = ev.target;
+    if (name === 'nom') return;
+    if (name === 'vue') reglages.vue3d = value === '3d';
+    else if (name === 'variante') reglages.marins = value === 'marins';
+    else if (name === 'joueurs') reglages.joueurs = Number(value);
+    else reglages[name] = value; // couleur, theme, vitesse
+    pieces.theme = reglages.theme;
+    if (name !== 'vitesse') { menuTouche = menuTouche || name !== 'vue'; montrerVitrine(); }
     actualiserAccueil();
   });
   form.addEventListener('submit', (ev) => { ev.preventDefault(); commencer(new FormData(form)); });
+  menuTouche = false;
   actualiserAccueil();
   montrerVitrine();
 }
-// Tout ce qui dépend d'un choix du formulaire : couleur et niveau des bots, points, avertissement.
+// Tout ce qui dépend d'un choix du formulaire : bots, points, aperçu des pièces, avertissement.
 function actualiserAccueil() {
-  const { elements } = $('reglages');
-  const objectif = Number(elements.objectif.value);
-  elements.objectifVu.value = objectif;
-  $('reglages').querySelector('[data-note]').hidden = !([4, 6].includes(nbBots() + 1) && objectif >= 14);
-  maj($('bots'), D.bots(reglages.niveaux, couleursBots(elements.couleur.value, nbBots())));
+  const f = $('reglages');
+  const objectif = reglages.marins ? reglages.objectifMarins : reglages.objectif;
+  f.elements.objectifVu.value = objectif;
+  f.querySelector('[data-note]').hidden = reglages.marins || !([4, 6].includes(reglages.joueurs) && objectif >= 14);
+  maj($('bots'), D.bots(reglages.niveaux, couleursBots(reglages.couleur, nbBots())));
+  maj($('themes'), D.themes(reglages));
+}
+
+// Titre animé : au lancement, ou en touchant le titre du menu.
+async function montrerIntro() {
+  $('accueil').classList.remove('arrive');
+  await jouerIntro({ theme: reglages.theme, couleur: COULEURS_JOUEURS[reglages.couleur], autre: COULEURS_JOUEURS[couleursBots(reglages.couleur, 1)[0]] });
+  reglages.introVue = true;
+  sauverReglages(reglages);
+  $('accueil').classList.add('arrive');
 }
 
 async function commencer(f) {
-  Object.assign(reglages, {
-    nom: f.get('nom').trim() || 'Toi', couleur: f.get('couleur'),
-    niveaux: D.NOMS_BOTS.map((_, i) => f.get(`niveau${i}`)), objectif: Number(f.get('objectif')), vitesse: f.get('vitesse'), vue3d: f.get('vue') === '3d',
-  });
+  reglages.nom = f.get('nom').trim() || 'Toi';
   sauverReglages(reglages);
   installer(fabriquer());
   sauverPartie(partie);
@@ -695,7 +731,7 @@ async function commencer(f) {
   if (facteur() > 0 && !mouvementReduit()) {
     occupe = true;
     rendre();
-    maj($('consigne'), 'L’île prend forme…');
+    maj($('consigne'), reglages.marins ? 'L’archipel prend forme…' : 'L’île prend forme…');
     $('passer').hidden = false;
     const moi = sequence;
     jouer('tuiles');
@@ -711,12 +747,12 @@ async function commencer(f) {
 }
 
 function fabriquer() {
-  const bots = D.NOMS_BOTS.map((nom, i) => ({ nom, niveau: reglages.niveaux[i] })).filter((b) => b.niveau !== 'aucun');
+  const bots = D.NOMS_BOTS.slice(0, nbBots()).map((nom, i) => ({ nom, niveau: reglages.niveaux[i] }));
   const autres = couleursBots(reglages.couleur, bots.length);
   const niveaux = [null, ...bots.map((b) => b.niveau)];
   const etat = creerPartie({
     joueurs: [{ nom: reglages.nom, couleur: reglages.couleur }, ...bots.map(({ nom }, i) => ({ nom, couleur: autres[i] }))],
-    objectif: reglages.objectif,
+    objectif: reglages.marins ? reglages.objectifMarins : reglages.objectif, marins: reglages.marins,
   }, alea);
   return { etat, meta: { humain: HUMAIN, niveaux, nomsNiveaux: niveaux.map((n) => (n ? `bot ${NIVEAUX[n].nom.toLowerCase()}` : '')) } };
 }
@@ -741,12 +777,14 @@ function demarrer() {
     planifier();
   });
   const reprise = chargerPartie();
-  if (reprise && reprise.etat.phase !== 'fin') {
-    installer(reprise);
+  const enCours = reprise && reprise.etat.phase !== 'fin';
+  if (enCours) installer(reprise);
+  // Une partie en cours reprend directement ; l'intro se montre alors une seule fois, à la première ouverture.
+  if (enCours && reglages.introVue) {
     montrerJeu();
     annoncer(`Partie reprise${reprise.etat.tour ? ` au tour ${reprise.etat.tour}` : ''}.`);
     rendre();
     planifier();
-  } else montrerAccueil();
+  } else { montrerAccueil(); montrerIntro(); }
 }
 demarrer();

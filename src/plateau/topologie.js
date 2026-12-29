@@ -12,10 +12,11 @@ export function creerTopologie(cases) {
   const sommetParCle = new Map();
   const areteParCle = new Map();
 
-  cases.forEach(({ q, r }, id) => {
+  // ile : 0 pour l'île principale, 1, 2… pour les petites îles, -1 pour la mer.
+  cases.forEach(({ q, r, ile = 0 }, id) => {
     const x = RACINE3 * (q + r / 2);
     const y = 1.5 * r;
-    const hex = { id, q, r, x, y, sommets: [], aretes: [], voisins: [] };
+    const hex = { id, q, r, ile, x, y, sommets: [], aretes: [], voisins: [] };
     for (let i = 0; i < 6; i++) {
       const angle = (Math.PI / 180) * (60 * i - 90);
       const sx = x + Math.cos(angle);

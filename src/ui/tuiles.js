@@ -47,6 +47,9 @@ const ble = `${ombre(8)}${epi(-9, -11, -28)}${epi(9, -11, 28)}${epi(0, -15, 0)}`
 const brique = (x, y) => `<rect x="${x}" y="${y}" width="14" height="8" rx="1.800" fill="#f0a37c" stroke="#8d3d1f" stroke-width="1.500"/>`;
 const briques = `${ombre(16)}${brique(-15, -8)}${brique(1, -8)}${brique(-7, -16)}`;
 
+const pepites = `${ombre(13)}<path d="M-13-1L-15-7L-9-12L-2-9L-1-1Z" fill="#ffc62e" stroke="#7a5410" stroke-width="1.600" stroke-linejoin="round"/><path d="M0-1L-1-8L5-13L13-9L14-2Z" fill="#ffd75e" stroke="#7a5410" stroke-width="1.600" stroke-linejoin="round"/><path d="M-6-10L-1-17L6-15L5-9Z" fill="#ffe58c" stroke="#7a5410" stroke-width="1.600" stroke-linejoin="round"/>`;
+const rocher = `${ombre(12)}<path d="M-12 0L-10-9L-2-14L8-11L13 0Z" fill="#7b6a52" stroke="#4e412f" stroke-width="1.600" stroke-linejoin="round"/><path d="M-12 0L-10-9L-2-14L-1-6L-5 0Z" fill="#a08e72"/>`;
+
 // sol : dessin à plat, découpé par l'îlot. places : pied des objets, autour du numéro.
 const DECORS = {
   bois: {
@@ -71,12 +74,26 @@ const DECORS = {
     fond: '#97a4b4', halo: '#c5c8c2', sol: () => '',
     places: [[-34, -20], [12, -34], [46, 4], [-42, 38], [24, 58]], objet: (al) => pic(26 + al.reel() * 8),
   },
+  // Marins : une rivière chargée d'or entre les rochers.
+  or: {
+    fond: '#94835f', halo: '#c2ae82',
+    sol: (al) => { const d = `M${-70 + al.entier(12)}-78Q-26-46-46-14T-12 38T${20 + al.entier(14)} 90`; return `<path d="${d}" fill="none" stroke="#6d5d40" stroke-width="28" opacity=".45"/><path d="${d}" fill="none" stroke="#f6b91f" stroke-width="20"/><path d="${d}" fill="none" stroke="#ffdf73" stroke-width="7"/><path d="${d}" fill="none" stroke="#fff6cf" stroke-width="7" stroke-dasharray="0 31" stroke-linecap="round"/>`; },
+    places: [[34, -34], [50, 8], [-52, 26], [30, 54], [0, -44]], objet: (al) => (al.entier(3) ? pepites : rocher),
+  },
   desert: {
     fond: '#e2c388', halo: '#e9d09b',
     sol: (al) => `<path d="${[-46, -16, 14, 44].map((y) => vague(y + al.entier(8), 12)).join('')}" fill="none" stroke="#c9a463" stroke-width="3" opacity=".7"/>`,
     places: [], objet: () => '',
   },
 };
+
+// Une case de mer : un contour à peine visible, deux ou trois vaguelettes.
+export function dessinMer(id) {
+  const al = aleaGraine(id * 104729 + 5);
+  const vaguelettes = Array.from({ length: 3 }, (_, i) => { const [x, y] = [al.reel() * 70 - 50, -42 + i * 34 + al.reel() * 14]; return `M${f1(x)} ${f1(y)}q7 -8 14 0t14 0`; }).join('');
+  return { contour: `<polygon points="${pointsHex(98.5)}" fill="#ffffff" fill-opacity="${id % 3 === 0 ? '.055' : '.02'}" stroke="#d5f0ef" stroke-width="1.800" stroke-opacity=".34"/>`,
+    vagues: `<path d="${vaguelettes}" fill="none" stroke="#c9eceb" stroke-width="3" stroke-linecap="round" opacity=".34"/>` };
+}
 
 export const couleurSol = (terrain) => DECORS[terrain].fond;
 const graine = (id) => aleaGraine(id * 7919 + 17);

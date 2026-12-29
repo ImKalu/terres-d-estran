@@ -20,15 +20,15 @@ const deplier = (quantites) =>
 export const NON_PRODUCTIFS = ['desert', 'mer'];
 export const estRouge = (jeton) => jeton === 6 || jeton === 8;
 
-function placerJetons(topo, terrains, jetons, alea) {
-  const cases = topo.hexes.filter((h) => !NON_PRODUCTIFS.includes(terrains[h.id])).map((h) => h.id);
+// Ni deux numéros rouges côte à côte, ni numéro rouge sur l'or.
+function placerJetons(topo, terrains, zone, jetons, alea) {
+  const cases = zone.filter((h) => !NON_PRODUCTIFS.includes(terrains[h]));
   for (let essai = 0; essai < 20000; essai++) {
     const tirage = alea.melanger(jetons);
     const res = Array(topo.hexes.length).fill(null);
     cases.forEach((h, i) => { res[h] = tirage[i]; });
-    const correct = cases.every(
-      (h) => !estRouge(res[h]) || !topo.hexes[h].voisins.some((v) => estRouge(res[v])),
-    );
+    const correct = cases.every((h) => !estRouge(res[h])
+      || (terrains[h] !== 'or' && !topo.hexes[h].voisins.some((v) => estRouge(res[v]))));
     if (correct) return res;
   }
   throw new Error('Impossible de placer les jetons');
@@ -39,6 +39,7 @@ function placerJetons(topo, terrains, jetons, alea) {
 function placerPorts(topo, terrains, scenario, alea) {
   const types = alea.melanger(deplier(scenario.ports));
   const { min, max } = scenario.ecartPorts;
+  // Les ports sont tous sur l'île principale : la plus longue des côtes.
   const boucle = boucleCotes(topo, (h) => terrains[h] !== 'mer')
     .sort((a, b) => b.length - a.length)[0];
   for (let essai = 0; essai < 100000; essai++) {
@@ -55,12 +56,17 @@ function placerPorts(topo, terrains, scenario, alea) {
   throw new Error('Impossible de placer les ports');
 }
 
+// L'île principale, puis les petites îles : chaque ensemble a ses propres tuiles et ses propres numéros.
 export function genererPlateau(scenario, alea) {
   const topo = topologieDe(scenario.id);
-  const terrains = alea.melanger(deplier(scenario.terrains));
-  return {
-    terrains,
-    jetons: placerJetons(topo, terrains, scenario.jetons, alea),
-    ports: placerPorts(topo, terrains, scenario, alea),
-  };
+  const zones = [[scenario, (h) => h.ile === 0]];
+  if (scenario.ilots) zones.push([scenario.ilots, (h) => h.ile > 0]);
+  const terrains = Array(topo.hexes.length).fill('mer');
+  const jetons = Array(topo.hexes.length).fill(null);
+  for (const [tirage, dedans] of zones) {
+    const zone = topo.hexes.filter(dedans).map((h) => h.id);
+    alea.melanger(deplier(tirage.terrains)).forEach((t, i) => { terrains[zone[i]] = t; });
+    placerJetons(topo, terrains, zone, tirage.jetons, alea).forEach((n, h) => { jetons[h] ??= n; });
+  }
+  return { terrains, jetons, ports: placerPorts(topo, terrains, scenario, alea) };
 }

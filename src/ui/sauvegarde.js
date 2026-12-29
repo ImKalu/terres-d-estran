@@ -1,5 +1,5 @@
 // Sauvegarde dans le navigateur. Une sauvegarde illisible ou incohérente est ignorée.
-import { VERSION_ETAT, anomalies } from '../moteur/moteur.js';
+import { VERSION_ETAT, anomalies, etatMarin } from '../moteur/moteur.js';
 import { SCENARIOS } from '../plateau/base.js';
 
 const CLE_PARTIE = 'terres-estran:partie';
@@ -17,6 +17,7 @@ export function chargerPartie() {
   const p = lire(CLE_PARTIE);
   try {
     if (p?.etat?.version !== VERSION_ETAT || !SCENARIOS[p.etat.scenario] || !p.meta) return null;
+    p.etat = { ...etatMarin(), ...p.etat }; // partie commencée avant l'arrivée des Marins
     return anomalies(p.etat).length === 0 ? p : null;
   } catch { return null; }
 }

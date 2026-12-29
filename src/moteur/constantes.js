@@ -2,6 +2,7 @@ export const RESSOURCES = ['bois', 'terre', 'betail', 'cereales', 'minerais'];
 
 export const COUTS = {
   route: { bois: 1, terre: 1 },
+  bateau: { bois: 1, betail: 1 },
   colonie: { bois: 1, terre: 1, betail: 1, cereales: 1 },
   ville: { minerais: 3, cereales: 2 },
   developpement: { betail: 1, cereales: 1, minerais: 1 },

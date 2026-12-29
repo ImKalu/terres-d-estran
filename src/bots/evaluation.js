@@ -7,9 +7,9 @@ import { longueurRoute } from '../moteur/routes.js';
 
 export const chances = (vue, h) => CHANCES[vue.plateau.jetons[h]] || 0;
 
-// Cartes attendues par lancer de dés, pour chaque ressource.
+// Cartes attendues par lancer de dés, pour chaque ressource. `or` : cartes au choix, sur l'or des Marins.
 export function production(vue, j, { sansVoleur = false } = {}) {
-  const prod = Object.fromEntries(RESSOURCES.map((r) => [r, 0]));
+  const prod = Object.fromEntries([...RESSOURCES, 'or'].map((r) => [r, 0]));
   const t = L.topo(vue);
   for (const [s, b] of Object.entries(vue.batiments)) {
     if (b.j !== j) continue;
@@ -31,7 +31,8 @@ export function poidsRessources(vue) {
     if (r in total) total[r] += chances(vue, h.id);
   }
   const moyenne = RESSOURCES.reduce((s, r) => s + total[r], 0) / 5;
-  const base = { bois: 1, terre: 1, betail: 0.85, cereales: 1.1, minerais: 1.05 };
+  // En mer, le bétail sert aussi à construire des bateaux.
+  const base = { bois: 1, terre: 1, betail: L.marins(vue) ? 1 : 0.85, cereales: 1.1, minerais: 1.05 };
   return Object.fromEntries(RESSOURCES.map((r) => [r, base[r] * (moyenne / total[r]) ** 0.35]));
 }
 
@@ -45,6 +46,7 @@ export function valeurSommet(ctx, s) {
     const r = vue.plateau.terrains[h];
     if (!(r in prod)) continue;
     const c = chances(vue, h);
+    if (r === 'or') { v += c * 1.3; continue; } // une carte au choix vaut toujours la peine
     // Rendement décroissant : la première source d'une ressource compte davantage.
     const deja = prod[r] * 36 + (apport[r] || 0);
     v += c * poids[r] * (deja === 0 ? 1.35 : 1 / (1 + deja * 0.05));
@@ -66,7 +68,7 @@ export function valeurSommet(ctx, s) {
 export function attente(main, cout, prod, taux) {
   for (let T = 0; T <= 60; T += T < 12 ? 1 : 3) {
     let manque = 0;
-    let surplus = 0;
+    let surplus = (prod.or || 0) * T;
     for (const r of RESSOURCES) {
       const x = main[r] + prod[r] * T - (cout[r] || 0);
       if (x < 0) manque -= x;
@@ -82,31 +84,51 @@ export const additionner = (...lots) =>
 export const soustraire = (a, b) => Object.fromEntries(RESSOURCES.map((r) => [r, a[r] - (b[r] || 0)]));
 export const multiplier = (lot, n) => Object.fromEntries(Object.entries(lot).map(([r, x]) => [r, x * n]));
 
-// Plus courts chemins de routes depuis le réseau d'un joueur : sommet -> liste d'arêtes à poser.
+// Plus courts chemins depuis le réseau d'un joueur : sommet -> étapes à poser, chacune { arete, objet: route ou bateau }.
+// On ne passe d'une route à un bateau qu'à travers un de ses bâtiments : chaque sommet se visite par terre et par mer.
 export function accessibles(vue, j, max) {
   const t = L.topo(vue);
+  const mer = L.marins(vue);
   const chemins = new Map();
+  const vus = new Set();
+  let front = [];
+  const atteindre = (liste, s, objet, etapes) => {
+    if (vus.has(`${s}${objet}`)) return;
+    vus.add(`${s}${objet}`);
+    if (!chemins.has(s)) chemins.set(s, etapes);
+    liste.push({ s, objet, etapes });
+  };
   for (const a of t.aretes) {
-    if (vue.routes[a.id] === j) { chemins.set(a.a, []); chemins.set(a.b, []); }
+    if (vue.routes[a.id] !== j) continue;
+    const objet = vue.bateaux?.[a.id] !== undefined ? 'bateau' : 'route';
+    atteindre(front, a.a, objet, []);
+    atteindre(front, a.b, objet, []);
   }
-  for (const [s, b] of Object.entries(vue.batiments)) if (b.j === j) chemins.set(Number(s), []);
-  let front = [...chemins.keys()];
+  for (const [s, b] of Object.entries(vue.batiments)) {
+    if (b.j !== j) continue;
+    atteindre(front, Number(s), 'route', []);
+    if (mer) atteindre(front, Number(s), 'bateau', []);
+  }
   for (let d = 1; d <= max; d++) {
     const suivants = [];
-    for (const s of front) {
+    for (const { s, objet, etapes } of front) {
       if (vue.batiments[s] && vue.batiments[s].j !== j) continue; // passage barré
       for (const a of t.sommets[s].aretes) {
         if (vue.routes[a] !== undefined) continue;
-        const v = autreBout(t.aretes[a], s);
-        if (chemins.has(v)) continue;
-        chemins.set(v, [...chemins.get(s), a]);
-        suivants.push(v);
+        if (mer && !(objet === 'bateau' ? L.bordDeMer(vue, a) && !L.presDuPirate(vue, a) : L.bordDeTerre(vue, a))) continue;
+        atteindre(suivants, autreBout(t.aretes[a], s), objet, [...etapes, { arete: a, objet }]);
       }
     }
     front = suivants;
   }
   return chemins;
 }
+
+// Petite île que ce joueur n'a pas encore colonisée : ses premiers points sont à prendre.
+export const ileNouvelle = (vue, j, s) => {
+  const ile = L.ileDe(vue, s);
+  return ile > 0 && !Object.entries(vue.batiments).some(([x, b]) => b.j === j && L.ileDe(vue, Number(x)) === ile);
+};
 
 // Niveau de menace d'un joueur : ses points visibles, comparés à ceux de la table.
 export function menace(vue, k) {
@@ -129,24 +151,31 @@ export function lassitude(vue, moi) {
   }));
 }
 
-// Meilleure suite de n routes (n petit) pour allonger ma route : choix glouton.
+// Meilleure suite de n routes ou bateaux (n petit) pour allonger ma route : choix glouton.
 export function prolongement(vue, j, n) {
   const t = L.topo(vue);
   const routes = { ...vue.routes };
-  const essai = { ...vue, routes };
+  const bateaux = { ...vue.bateaux };
+  const essai = { ...vue, routes, bateaux, phase: 'principal' };
   const suite = [];
   let longueur = vue.joueurs[j].longueur;
   for (let i = 0; i < n; i++) {
     let mieux = null;
-    for (const a of L.aretesRoute({ ...essai, phase: 'principal' }, j)) {
-      routes[a] = j;
-      const l = longueurRoute(t, routes, vue.batiments, j);
-      delete routes[a];
-      if (!mieux || l > mieux.l) mieux = { a, l };
+    for (const objet of ['route', 'bateau']) {
+      if (objet === 'bateau' && !(vue.joueurs[j].pieces.bateau > suite.filter((x) => x.objet === 'bateau').length)) continue;
+      for (const a of (objet === 'route' ? L.aretesRoute : L.aretesBateau)(essai, j)) {
+        routes[a] = j;
+        if (objet === 'bateau') bateaux[a] = 0;
+        const l = longueurRoute(t, routes, vue.batiments, j, bateaux);
+        delete routes[a];
+        delete bateaux[a];
+        if (!mieux || l > mieux.l) mieux = { arete: a, objet, l };
+      }
     }
     if (!mieux) break;
-    routes[mieux.a] = j;
-    suite.push(mieux.a);
+    routes[mieux.arete] = j;
+    if (mieux.objet === 'bateau') bateaux[mieux.arete] = 0;
+    suite.push({ arete: mieux.arete, objet: mieux.objet });
     longueur = Math.max(longueur, mieux.l);
   }
   return { suite, longueur };

@@ -7,6 +7,8 @@ export const COULEURS_RESSOURCES = {
   betail: { fond: '#6f9c33', clair: '#b5d77f', tranche: '#46661c', nom: 'Bétail' },
   cereales: { fond: '#d99a1f', clair: '#f0c75a', tranche: '#8f620d', nom: 'Céréales' },
   minerais: { fond: '#66778d', clair: '#9aa9bc', tranche: '#414d5e', nom: 'Minerais' },
+  // L'or des Marins n'est pas une ressource : une tuile d'or donne la carte de son choix.
+  or: { fond: '#5d4a34', clair: '#ffd257', tranche: '#35291a', nom: 'Or', encre: '#ffd257' },
 };
 
 // Teintures mates, accordées au bois. Leurs clartés sont étagées pour que deux joueurs d'une même table
@@ -27,7 +29,7 @@ const VOISINES = { carmin: ['rose', 'orange'], rose: ['carmin', 'violet'], viole
 // Couleurs des bots : les plus distinctes possible de celle choisie par le joueur. À 5 ou 6 joueurs, les deux
 // mauves ne passent plus : on prend les teintes dont les écarts, mesurés, restent les plus grands entre elles toutes.
 export function couleursBots(choisie, n = 3) {
-  if (n <= 3) return ['bleu', 'blanc', 'violet', 'carmin', 'noir'].filter((c) => c !== choisie && !VOISINES[choisie].includes(c)).slice(0, 3);
+  if (n <= 3) return ['bleu', 'blanc', 'violet', 'carmin', 'noir'].filter((c) => c !== choisie && !VOISINES[choisie].includes(c)).slice(0, n);
   const mauve = choisie === 'violet' || choisie === 'rose';
   const liste = mauve ? ['bleu', 'blanc', 'carmin', 'noir', 'citron'] : ['bleu', 'blanc', 'carmin', 'turquoise', 'orange', 'noir'];
   return liste.filter((c) => c !== choisie && !(choisie === 'citron' && c === 'blanc')).slice(0, n);
@@ -42,6 +44,11 @@ const TRACES = {
   betail: '<path d="M14 33h4.6v11H14zM30 33h4.6v11H30z"/><circle cx="17" cy="20" r="8"/><circle cx="26" cy="16.5" r="8.6"/><circle cx="35" cy="20.5" r="8"/><circle cx="37" cy="28" r="6.6"/><circle cx="20" cy="28.5" r="8.4"/><circle cx="30" cy="29" r="8.4"/><path d="M9.5 15.5c4 0 6.6 2.8 6.6 7.2S13 32 9 32s-6.500-3.800-6.500-8.500 3-8 7-8z" stroke="var(--trait,#0000)" stroke-width="2"/>',
   terre: '<rect x="13" y="8" width="22" height="13" rx="2.2"/><rect x="2" y="24" width="21" height="14" rx="2.200"/><rect x="25.500" y="24" width="20.500" height="14" rx="2.200"/>',
   minerais: '<path d="M18 5 30 12 27.500 26 13 28 6 16Z"/><path d="M33 17.500 44 25 42.500 39 30 44 24 31 30.500 28Z"/><path d="M8 31.500 20.500 31 26 42.500 13 45 4 39Z"/>',
+  or: '<path d="M16 6h16l4 13H12zM5 24h16l4 13H1zM27 24h16l4 13H23z" transform="translate(0 2)"/>',
+  bateau: '<path d="M4 31h40l-7 12H11zM22 4h3.500v25H22zM27.500 6Q43 14 41 28H27.500zM20 10Q8 18 8 28H20z"/>',
+  pirate: '<path fill-rule="evenodd" d="M24 4c10 0 17 6.500 17 15.500 0 5.500-2.500 9-6 11.500v6H13v-6c-3.500-2.500-6-6-6-11.500C7 10.500 14 4 24 4Zm-7.500 11.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9Zm15 0a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9ZM24 25l-3 5h6z"/><path d="M14 39h5v6h-5zM21.500 39h5v6h-5zM29 39h5v6h-5z"/>',
+  ile: '<path d="M3 38q5-6 10.500 0t10.500 0 10.500 0T45 38v6q-5 5-10.500 0t-10.500 0-10.500 0T3 44z"/><path d="M9 33q3-9 15-9t15 9q-5-1-7.500 1-4-3-7.500 0-4-3-7.500 0-3-2-7.500-1z"/><path d="M22.500 24V9h3v15z"/><path d="M24 11Q15 3 8 11q8-1 12 3Zm0 0q9-8 16 0-8-1-12 3Z"/>',
+  ancre: '<path fill-rule="evenodd" d="M24 2a6.500 6.500 0 0 1 2.700 12.400V18H34v5h-7.300v17C33 39 37.500 35 39 29.500l-4 1L40.500 21 46 30.500l-3.300-.700C40.500 39.500 33.500 46 24 46S7.500 39.500 5.300 29.800L2 30.500 7.500 21 13 30.500l-4-1C10.500 35 15 39 21.300 40V23H14v-5h7.300v-3.600A6.500 6.500 0 0 1 24 2Zm0 4a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z"/>',
   chevalier: '<path fill-rule="evenodd" d="M24 3c6 4 12 5.500 18 5.500C42 26 36 39 24 46 12 39 6 26 6 8.500 12 8.500 18 7 24 3Zm-2.500 10v9H14v5h7.500v12h5V27H34v-5h-7.500v-9z"/>',
   point: '<path d="M19 18h10l3.500 26h-17z"/><path d="M17 11h14v5H17z"/><path d="M24 2l7 7H17z"/><path d="M3 8l11 4v2L3 13zM45 8l-11 4v2l11-1z"/><path d="M11 45h26v2.500H11z"/>',
   routes: '<path d="M8 46 18 4h4l-3 42zM40 46 30 4h-4l3 42z"/><path d="M23 6h2v7h-2zM22.700 18h2.600v8h-2.600zM22.400 31h3.200v10h-3.200z"/>',
@@ -77,7 +84,7 @@ export const traceIcone = (nom) => TRACES[nom];
 
 // Pastille ressource : symbole crème sur la couleur du terrain.
 export const jetonRessource = (r, n = null, classe = '') =>
-  `<span class="puce ${classe}" style="--f:${COULEURS_RESSOURCES[r].fond};--ft:${COULEURS_RESSOURCES[r].tranche}" title="${COULEURS_RESSOURCES[r].nom}">${icone(r)}${n === null ? '' : `<b>${n}</b>`}<span class="sr">${COULEURS_RESSOURCES[r].nom}</span></span>`;
+  `<span class="puce ${classe}" style="--f:${COULEURS_RESSOURCES[r].fond};--ft:${COULEURS_RESSOURCES[r].tranche}${COULEURS_RESSOURCES[r].encre ? `;color:${COULEURS_RESSOURCES[r].encre}` : ''}" title="${COULEURS_RESSOURCES[r].nom}">${icone(r)}${n === null ? '' : `<b>${n}</b>`}<span class="sr">${COULEURS_RESSOURCES[r].nom}</span></span>`;
 
 // ---------------------------------------------------------------- pièces (centrées en 0,0)
 
@@ -102,6 +109,14 @@ export const pieceVoleur = `<ellipse cx="1" cy="27" rx="21" ry="6.500" fill="#00
   <circle cx="-2.900" cy="-15.500" r="1.700" fill="#ffd45e"/><circle cx="2.900" cy="-15.500" r="1.700" fill="#ffd45e"/>
   <path d="M-4-6C-8 4-9 16-8 26M5-6C8 4 9 16 8 26" stroke="#4d4559" stroke-width="2.200" fill="none"/>
   <path d="M12 6v5" stroke="#f3e7cb" stroke-width="2"/><rect x="7.500" y="11" width="9" height="11" rx="2" fill="#ffc83d" stroke="#5b3b00" stroke-width="1.600"/>`;
+
+// Navire noir : même contour clair que le voleur, pour se lire sur l'eau.
+export const piecePirate = `<ellipse cx="1" cy="26" rx="28" ry="6.500" fill="#fff" opacity=".4"/>
+  <path d="M-27 7Q-23 25-14 26H15Q25 23 29 2L19 8Z" fill="#2c2733" stroke="#f3e7cb" stroke-width="2.600" stroke-linejoin="round"/><path d="M-22 13Q0 17 24 10" stroke="#5c5369" stroke-width="2.400" fill="none"/>
+  <path d="M-1 8V-31" stroke="#f3e7cb" stroke-width="5.500" stroke-linecap="round"/><path d="M-1 8V-31" stroke="#2c2733" stroke-width="3"/>
+  <path d="M-19-25Q0-19 17-25Q23-9 17 4Q0-2-19 4Q-13-10-19-25Z" fill="#2c2733" stroke="#f3e7cb" stroke-width="2.600" stroke-linejoin="round"/>
+  <path d="M-1-20a8 7.500 0 0 1 5 13.200v3H-7v-3A8 7.500 0 0 1-1-20Z" fill="#f3e7cb"/><circle cx="-4.300" cy="-12.500" r="2.100" fill="#2c2733"/><circle cx="2.300" cy="-12.500" r="2.100" fill="#2c2733"/>
+  <path d="M0-31L13-35.500L0-39Z" fill="#a8262c" stroke="#f3e7cb" stroke-width="1.500" stroke-linejoin="round"/>`;
 
 export function traitRoute(x1, y1, x2, y2, c, demi = 31) {
   const dx = x2 - x1;
