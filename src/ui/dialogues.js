@@ -1,4 +1,4 @@
-// Écran de départ et fenêtres (aide, fin de partie).
+// Écran de départ et fenêtres : nouvelle partie, profil, réglages, aide, fin de partie.
 import * as L from '../moteur/lecture.js';
 import { statistiques } from '../moteur/statistiques.js';
 import { NIVEAUX } from '../bots/niveaux.js';
@@ -11,6 +11,7 @@ import { conseilInstallation } from './installation.js';
 import { carteCouts } from './accessoires.js';
 import { THEMES } from './themes.js';
 import { SCENARIOS } from '../plateau/base.js';
+import { titre } from './intro.js';
 
 export const NOMS_BOTS = ['Maëlle', 'Gaspard', 'Oriane', 'Yann', 'Lise'];
 
@@ -20,7 +21,7 @@ export const optionsVitesse = (choisie) => Object.entries(VITESSES).map(([k, x])
 const segments = (nom, choix, choisi) => `<div class="segments">${choix.map(([val, texte]) =>
   `<label><input type="radio" name="${nom}" value="${val}" ${String(val) === String(choisi) ? 'checked' : ''}><span>${texte}</span></label>`).join('')}</div>`;
 
-// Interrupteurs du son : ils agissent aussitôt, sans attendre le début de la partie.
+// Interrupteurs du son.
 export const bascules = (r) => [['musique', 'note', 'Musique'], ['effets', 'son', 'Effets']].map(([cle, ico, nom]) =>
   `<button type="button" data-act="${cle}" aria-pressed="${r[cle]}" title="${nom} : ${r[cle] ? 'activé' : 'coupé'}">${icone(ico)}${nom}</button>`).join('');
 
@@ -36,45 +37,71 @@ export const bots = (niveaux, couleurs) => couleurs.map((couleur, i) => {
 }).join('');
 
 // Familles de pièces, dessinées à ma couleur : colonie, ville, bateau.
-export const themes = (r) => Object.entries(THEMES).map(([k, t]) => {
+const sansBouts = (bateau) => bateau.replace(/<ellipse cx="-?[\d.]+" cy="0.0"[^>]*>/g, ''); // les écumes des bouts d'arête
+const themes = (r) => Object.entries(THEMES).map(([k, t]) => {
   const c = COULEURS_JOUEURS[r.couleur];
   return `<label class="famille"><input type="radio" name="theme" value="${k}" ${k === r.theme ? 'checked' : ''}><span><svg viewBox="-46 -40 150 66" aria-hidden="true"><g transform="translate(-22 2) scale(1.150)">${t.plat.colonie(c)}</g><g transform="translate(28 2)">${t.plat.ville(c)}</g><g transform="translate(79 5)">${
-    t.plat.bateau(-31, 0, 31, 0, c).replace(/<ellipse cx="-?[\d.]+" cy="0.0"[^>]*>/g, '')}</g></svg>${t.nom}</span></label>`;
+    sansBouts(t.plat.bateau(-31, 0, 31, 0, c))}</g></svg>${t.nom}</span></label>`;
 }).join('');
 
-const ONGLETS = [['partie', 'des', 'Partie'], ['toi', 'colonie', 'Toi'], ['reglages', 'viseur', 'Réglages']];
+// Un petit archipel en hexagones, pour illustrer chaque mode : une seule terre, ou plusieurs et un bateau.
+const hexagones = (l, r) => l.map(([x, y, couleur]) => `<polygon points="${[0, 1, 2, 3, 4, 5].map((i) => { const a = Math.PI * (i / 3 + 1 / 6); return `${(x + r * Math.cos(a)).toFixed(1)},${(y + r * Math.sin(a)).toFixed(1)}`; }).join(' ')}" fill="${couleur}" stroke="#ecd9ae" stroke-width="2.600" stroke-linejoin="round"/>`).join('');
+const VERTS = ['#6fa765', '#a3cd62', '#e6ae37', '#c86f44', '#97a4b4'];
+const CARTES_MODES = {
+  ile: hexagones([[41, 21, 4], [59, 21, 0], [32, 36, 3], [50, 36, 1], [68, 36, 0], [41, 51, 2], [59, 51, 3]].map(([x, y, c]) => [x, y, VERTS[c]]), 9.8),
+  marins: `${hexagones([[25, 28, 0], [43, 28, 2], [34, 43, 1], [16, 43, 3], [78, 17, 4], [79, 55, 2]].map(([x, y, c]) => [x, y, VERTS[c]]), 9.8)}
+    <path d="M52 48H74L70 55H56ZM62 46V29Q72 34 71 46ZM59.500 46V33Q53 38 53 46Z" fill="#fff3dc" stroke="#123a47" stroke-width="1.600" stroke-linejoin="round" transform="translate(-3 -9)"/>`,
+};
+const MODES = { ile: 'L’île', marins: 'Marins' };
+const carteMode = (mode) => `<svg viewBox="0 0 100 72" aria-hidden="true"><rect width="100" height="72" rx="13" fill="#3f8f9b"/><path d="M8 12q5-4 10 0t10 0M70 34q5-4 10 0t10 0M12 62q5-4 10 0t10 0" fill="none" stroke="#d5f0ef" stroke-width="2.200" stroke-linecap="round" opacity=".45"/>${CARTES_MODES[mode]}</svg>`;
 
-// Écran de départ : le plateau derrière, le titre, la partie en cours, puis une planche à trois onglets.
-// Tout est à une touche : la partie, moi et mes pièces, les réglages. Le bouton pour commencer ne bouge pas.
-export function accueil(r, reprise) {
-  const variante = (val, ico, nom, detail) => `<label class="variante"><input type="radio" name="variante" value="${val}" ${(val === 'marins') === r.marins ? 'checked' : ''}><span>${icone(ico)}<b>${nom}</b><small>${detail}</small></span></label>`;
-  return `<div class="salle"><div class="vitrine" id="vitrine" inert aria-hidden="true"></div>
-    <h1><button type="button" data-act="revoirIntro" title="Revoir l’introduction">Terres d’Estran</button></h1>
-    <div class="depart">${reprise ? `<button class="reprendre" data-act="reprendre"><b>Reprendre</b><span>${reprise}</span></button>` : ''}
-    <form class="fiche" id="reglages">
-      <div class="onglets" role="tablist">${ONGLETS.map(([val, ico, nom], i) => `<button type="button" role="tab" data-act="onglet" data-val="${val}" aria-selected="${i === 0}">${icone(ico)}${nom}</button>`).join('')}</div>
-      <div class="pages">
-      <div class="page" data-page="partie">
-        <fieldset class="variantes"><legend class="sr">Variante</legend>${variante('ile', 'colonie', 'L’île', 'Une seule terre')}${variante('marins', 'bateau', 'Marins', 'Bateaux et îles')}</fieldset>
-        <fieldset class="combien"><legend class="sr">Nombre de joueurs</legend>${icone('joueurs')}${segments('joueurs', [3, 4, 5, 6].map((n) => [n, n]), r.joueurs)}</fieldset>
-        <div class="bots" id="bots" role="group" aria-label="Niveau des bots"></div>
-        <div class="ligne"><span>Points pour gagner</span><span class="compteur"><button type="button" data-act="objectif" data-val="-1" aria-label="Un point de moins">${icone('moins')}</button><output name="objectifVu"></output><button type="button" data-act="objectif" data-val="1" aria-label="Un point de plus">${icone('plus')}</button></span></div>
-        <p class="note" data-note hidden>À 4 ou 6 joueurs et 14 points ou plus, l’île peut se remplir avant la fin : le meilleur total l’emporte alors.</p>
-      </div>
-      <div class="page" data-page="toi" inert>
-        <label class="ligne"><span>Ton nom</span><input name="nom" maxlength="14" value="${echapper(r.nom)}" autocomplete="off"></label>
-        <fieldset class="couleurs"><legend class="sr">Ta couleur</legend>${Object.entries(COULEURS_JOUEURS).map(([k, c]) =>
+const profil = (r) => { const c = COULEURS_JOUEURS[r.couleur]; return `style="--face:${c.base};--tranche:${c.tranche};color:${c.texte}"`; };
+export const boutonProfil = (r) => `<button type="button" class="coin" id="mon-profil" data-act="profil" ${profil(r)} aria-label="Profil : ton nom et ta couleur" title="Profil">${icone('profil')}</button>`;
+
+const boutonMode = (mode) => `<button type="button" class="mode" data-act="mode" data-val="${mode}">${carteMode(mode)}<b>${MODES[mode]}</b></button>`;
+
+// Écran de départ : le titre, le plateau, les deux modes, et entre eux la partie en cours. Dans les coins, moi et les réglages.
+export const accueil = (r, reprise) => `<h1><button type="button" data-act="revoirIntro" title="Revoir l’introduction">${titre}</button></h1>
+  <div class="scene" id="scene"></div>
+  ${boutonProfil(r)}<button type="button" class="coin" data-act="reglages" aria-label="Réglages" title="Réglages">${icone('engrenage')}</button>
+  <nav class="modes" aria-label="Modes de jeu">${boutonMode('ile')}${
+  reprise ? '<button type="button" class="mode reprendre" data-act="reprendre"><b>Reprendre</b></button>' : ''}${boutonMode('marins')}</nav>
+  <button type="button" class="lever" aria-label="Commencer">${icone('lecture')}</button>`;
+
+// Champs de ces fenêtres : chaque choix s'applique aussitôt.
+export const CHAMPS = ['nom', 'couleur', 'theme', 'vue', 'vitesse', 'joueurs'];
+const entete = (contenu) => `<header><h2>${contenu}</h2><button class="fermer" value="" aria-label="Fermer">${icone('croix')}</button></header>`;
+
+// Une nouvelle partie dans le mode choisi : combien de joueurs, contre qui, en combien de points.
+export const nouvelle = (r, reprise) => {
+  const mode = r.marins ? 'marins' : 'ile';
+  return `<form method="dialog" autofocus tabindex="-1" class="fiche legere partie">${entete(`${carteMode(mode)}${MODES[mode]}`)}
+    <div class="reglages-partie">
+      <fieldset class="combien"><legend class="sr">Nombre de joueurs</legend>${icone('joueurs')}${segments('joueurs', [3, 4, 5, 6].map((n) => [n, n]), r.joueurs)}</fieldset>
+      <div class="ligne"><span>Objectif</span><span class="compteur"><button type="button" data-act="objectif" data-val="-1" aria-label="Un point de moins">${icone('moins')}</button><output name="objectifVu"></output><button type="button" data-act="objectif" data-val="1" aria-label="Un point de plus">${icone('plus')}</button></span></div>
+      <p class="note" data-note hidden>L’île peut se remplir avant la fin : le meilleur total l’emporte alors.</p>
+    </div>
+    <div class="bots" id="bots" role="group" aria-label="Niveau des bots"></div>
+    <div class="lancement"><button class="plein" value="commencer">Commencer</button>${reprise ? `<p class="note">Remplace la partie en cours.</p>` : ''}</div></form>`;
+};
+
+// Moi : mon nom, ma couleur, et mes pièces telles qu'elles seront sur le plateau.
+export const pieces = (r) => {
+  const [c, f] = [COULEURS_JOUEURS[r.couleur], THEMES[r.theme].plat];
+  return `<svg viewBox="-120 -42 240 74" aria-hidden="true"><g transform="translate(-82 4)">${f.route(-31, 9, 31, -9, c)}</g><g transform="translate(-22 4) scale(1.250)">${f.colonie(c)}</g><g transform="translate(34 4) scale(1.150)">${f.ville(c)}</g><g transform="translate(90 6) scale(1.100)">${sansBouts(f.bateau(-31, 0, 31, 0, c))}</g></svg>`;
+};
+export const monProfil = (r) => `<form method="dialog" autofocus tabindex="-1" class="fiche legere">${entete('Profil')}
+    <label class="ligne"><span>Ton nom</span><input name="nom" maxlength="14" value="${r.nom === 'Toi' ? '' : echapper(r.nom)}" placeholder="Toi" autocomplete="off" enterkeyhint="done"></label>
+    <fieldset class="couleurs"><legend class="sr">Couleur de tes pièces</legend>${Object.entries(COULEURS_JOUEURS).map(([k, c]) =>
     `<label title="${c.nom}"><input type="radio" name="couleur" value="${k}" ${k === r.couleur ? 'checked' : ''}><i style="--face:${c.base};--tranche:${c.tranche}"></i><span class="sr">${c.nom}</span></label>`).join('')}</fieldset>
-        <fieldset><legend>Pièces de la table</legend><div class="familles" id="themes"></div></fieldset>
-      </div>
-      <div class="page" data-page="reglages" inert>
-        <fieldset><legend>Plateau</legend>${segments('vue', [['2d', 'À plat'], ['3d', '3D légère']], r.vue3d ? '3d' : '2d')}</fieldset>
-        <div class="groupe"><span>Son</span><div class="bascules" id="sons-accueil">${bascules(r)}</div></div>
-        <fieldset><legend>Vitesse</legend>${segments('vitesse', Object.entries(VITESSES).map(([k, x]) => [k, x.nom]), r.vitesse)}</fieldset>
-      </div></div>
-      <button class="plein lancer-partie ${reprise ? 'second' : ''}" ${reprise ? 'title="La partie en cours sera remplacée"' : ''}>${reprise ? 'Nouvelle partie' : 'Commencer'}</button>
-    </form><div id="installation">${conseilInstallation()}</div></div></div>`;
-}
+    <div class="mes-pieces" id="mes-pieces">${pieces(r)}</div></form>`;
+
+export const reglages = (r) => `<form method="dialog" autofocus tabindex="-1" class="fiche legere reglages">${entete('Réglages')}
+    <fieldset class="large"><legend>Pièces</legend><div class="familles" id="themes">${themes(r)}</div></fieldset>
+    <fieldset><legend>Plateau</legend>${segments('vue', [['2d', 'À plat'], ['3d', '3D légère']], r.vue3d ? '3d' : '2d')}</fieldset>
+    <div class="groupe"><span>Son</span><div class="bascules" id="sons-accueil">${bascules(r)}</div></div>
+    <fieldset class="large"><legend>Vitesse</legend>${segments('vitesse', Object.entries(VITESSES).map(([k, x]) => [k, x.nom]), r.vitesse)}</fieldset>
+    <div class="large" id="installation">${conseilInstallation()}</div></form>`;
 
 // La carte des coûts, en grand. Un clic n'importe où la repose sur la table.
 export const couts = (marins) => `<form method="dialog" class="loupe"><button aria-label="Fermer la carte des coûts"><svg viewBox="-82 -96 168 196" aria-hidden="true">${carteCouts(marins)}</svg></button></form>`;

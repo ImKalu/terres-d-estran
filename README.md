@@ -12,6 +12,7 @@ Ouvre l'adresse ci-dessus, puis installe le jeu : sur iPhone, dans Safari, **Par
 d'accueil** (selon la version, Partager est dans le menu à gauche de l'adresse, et la suite sous **En voir plus**) ;
 sur Android, **Installer le jeu**. Il s'ouvre ensuite en plein écran et marche hors connexion une
 fois chargé. La musique (11,5 Mo) est téléchargée au premier lancement, sauf si elle est coupée.
+Le jeu se joue téléphone couché. Debout, la partie se met en pause et un écran invite à le tourner.
 
 ### Sur ordinateur
 La même adresse, ou le fichier `Terres d'Estran.html` créé par `npm run assembler` : un double-clic suffit, tout est
@@ -38,14 +39,16 @@ sauvegarde ne passe pas d'un appareil à l'autre. Évite d'ouvrir le jeu dans de
   journal et statistiques sont dans le menu ☰. Appuyer juste à côté d'un emplacement choisit le plus proche.
 - **Vue :** à plat ou 3D légère (cube en haut à droite, ou touche 3). Molette pour zoomer, glisser pour se déplacer
   une fois zoomé, touche 0 pour recentrer. Le viseur (touche F) rapproche la vue de chaque pose, la tienne comme celles des autres.
-- **Son :** musique et effets se coupent séparément, sur l'écran de départ ou pendant la partie (touche M : tout).
+- **Son :** musique et effets se coupent séparément, dans les réglages du menu ou pendant la partie (touche M : tout).
 - **Raccourcis :** Espace lance les dés, T termine le tour, R B C V D construisent, E ouvre les échanges, O / N
   répondent à une offre, Entrée valide, Échap annule. La liste complète est dans l'aide (touche H).
 - **Menu ☰ :** vitesse (Lente, Normale, Rapide, Instantanée), zoom, aide, statistiques, et **Accueil** pour revenir à
   l'écran de départ ; la partie en cours reste disponible.
 - **Réserves :** sur ordinateur, clique sur la plaque d'un joueur pour voir les pièces qui lui restent.
-- **Écran de départ :** trois onglets. *Partie* : variante, nombre de joueurs, niveau de chaque bot, points. *Toi* : nom,
-  couleur et famille de pièces (Village, Pêcheurs, Châteaux). *Réglages* : vue, son, vitesse. Toucher le titre rejoue l'intro.
+- **Écran de départ :** une intro à chaque lancement (une touche la passe, toucher le titre la rejoue), puis le plateau et,
+  dessous, les deux modes, *L'île* et *Marins* : nombre de joueurs, niveau de chaque bot, objectif. Entre les deux, *Reprendre*
+  ramène à la partie en cours. En haut à gauche, le profil : nom et couleur. En haut à droite, les réglages : famille de pièces
+  (Village, Pêcheurs, Châteaux), vue, son, vitesse. Sur iPhone, le son n'est permis qu'après une touche : l'intro attend donc un appui.
 
 ## Dossiers
 - `src/plateau/` : description des cinq plateaux en données (cases, îles, terrains, jetons, ports) et tirage au sort
@@ -63,7 +66,7 @@ sauvegarde ne passe pas d'un appareil à l'autre. Évite d'ouvrir le jeu dans de
 - `npm test` : tests des règles et des bots
 - `npm run simuler` : 7 800 parties entre bots, de 3 à 6 joueurs, sur l'île et en mer, environ une minute
 - `npm run assembler` : recrée `Terres d'Estran.html` et `docs/` à partir de `src/` et `sons/jeu/`
-- `python3 outils/preparer-sons.py` : refait `sons/jeu/` si tu changes un son (fichiers d'origine, numpy, scipy et ffmpeg requis)
+- `python3 outils/preparer-sons.py [nom]` : refait `sons/jeu/`, ou un seul son (fichiers d'origine, numpy, scipy et ffmpeg requis)
 
 ## Les dés
 Deux tirages indépendants et uniformes, fournis par le générateur cryptographique du navigateur. Rien n'est corrigé,

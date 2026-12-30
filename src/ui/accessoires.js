@@ -34,31 +34,21 @@ const chope3d = `<ellipse cx="9" cy="24" rx="40" ry="20" fill="#000" opacity=".3
 
 // ---------------------------------------------------------------- disposition
 
-// Où poser chaque objet : [x, y, taille]. Sur un téléphone debout, il y a de la place au-dessus et au-dessous
-// du plateau ; couché, à droite. Sinon, tout se range dans les angles.
+// Où poser chaque objet : [x, y, taille]. Tout se range dans les angles ; sur un téléphone, aussi à droite du plateau.
 const LIEUX = {
   plat: { couts: [-476, 414], boussole: [476, -408], etoile: [-552, -262], monnaie: [540, -262], rouleau: [-540, 258], chope: [532, 262], pioche: [-474, -404], des: [474, 404] },
   relief: { couts: [-486, 388], boussole: [482, -372], etoile: [-556, -238], monnaie: [548, -240], rouleau: [-552, 232], chope: [548, 226], pioche: [-478, -368], des: [478, 376] },
 };
-const COUCHE = { couts: [775, 75, 1.35], des: [660, -100], etoile: [-525, -238], monnaie: [517, -240], chope: null }; // les boutons occupent les angles du bas
-// Grande île, téléphone couché : les joueurs prennent le haut, tout remonte un peu entre le menu et les boutons.
-const COUCHE_GRANDE = { couts: [1012, -40, 1.62], des: [800, -235, 1.2], etoile: [-690, -300, 1.3], monnaie: [675, -320, 1.3], chope: null };
-// Marins, téléphone couché : le plateau remplit la hauteur, les objets se rangent à sa droite.
-const COUCHE_MARINS = (large) => ({ couts: [760 + large, 10, 1.6], des: [655 + large, -270, 1.15], chope: null });
-// Marins, écran en hauteur : le cadre finit en pointe, les quatre coins sont libres.
-const debout = (large, haut, K) => {
-  const [x, y] = [430 + haut, (505 + large) * K];
-  return { pioche: [-x, -y, 1.15], boussole: [x - 8, -y + 6, 1.2], couts: [-x + (K < 1 ? 62 : 22), y - 22, 1.2], des: [x - (K < 1 ? 60 : 16), y - 4, 1.2] };
-};
-// Debout : x, puis de quel côté du plateau et à quelle taille.
-const DEBOUT = { pioche: [-440, -1, 1.35], etoile: [-215, -0.97, 1.3], monnaie: [190, -1.01, 1.3], boussole: [430, -0.99, 1.3], couts: [-415, 1, 1.42], rouleau: [-120, 0.98, 1.3], chope: [165, 0.99, 1.25], des: [425, 0.98, 1.3] };
-// demi : demi-hauteur visible autour du centre du plateau. couche : téléphone tenu à l'horizontale.
-// Renvoie la place de chaque objet, et s'ils débordent au-dessus et au-dessous du plateau.
+const TELEPHONE = { couts: [775, 75, 1.35], des: [660, -100], etoile: [-525, -238], monnaie: [517, -240], chope: null }; // les boutons occupent les angles du bas
+// Grande île, sur téléphone : les joueurs prennent le haut, tout remonte un peu entre le menu et les boutons.
+const TELEPHONE_GRANDE = { couts: [1012, -40, 1.62], des: [800, -235, 1.2], etoile: [-690, -300, 1.3], monnaie: [675, -320, 1.3], chope: null };
+// Marins, sur téléphone : le plateau remplit la hauteur, les objets se rangent à sa droite.
+const TELEPHONE_MARINS = (large) => ({ couts: [760 + large, 10, 1.6], des: [655 + large, -270, 1.15], chope: null });
+// telephone : petit écran, avec de la place à droite du plateau.
 // grand : de combien le cadre dépasse celui de l'île de base (voir agrandir). Les objets s'écartent d'autant.
-export function lieux(vue3d, demi, couche, grand) {
+export function lieux(vue3d, telephone, grand) {
   const { plus, large, haut, marins } = grand;
   const K = vue3d ? PENTE : 1;
-  if (plus.debout) return { places: debout(large, haut, K), haut: false };
   const f = 1 + large / 600; // l'île paraît plus petite d'autant : les objets grossissent pour rester lisibles
   // Même distance au pan incliné du cadre que sur l'île de base, un peu plus haut ou un peu plus bas.
   const pan = (y, recul) => (480 + recul - Math.abs(y) / K / 2) / Math.cos(Math.PI / 6);
@@ -67,17 +57,7 @@ export function lieux(vue3d, demi, couche, grand) {
     return [Math.round(x + Math.sign(x) * (pan(y2, plus.pan) - pan(y, 0))), Math.round(y2), Number((taille * f).toFixed(2))];
   };
   const angles = Object.fromEntries(Object.entries(LIEUX[vue3d ? 'relief' : 'plat']).map(([nom, l]) => [nom, haut ? ecarter(l) : l]));
-  const bord = (vue3d ? 490 : 500) + haut;
-  const bande = demi - bord; // bois visible entre le plateau et les commandes
-  if (couche) {
-    return { places: { ...angles, ...(marins ? COUCHE_MARINS(large) : haut ? COUCHE_GRANDE : COUCHE) }, haut: false };
-  }
-  if (bande < 185 * f) return { places: angles, haut: false };
-  const milieu = bord + Math.min(bande / 2, 150 * f);
-  const k = Math.min(1, (bande - 12) / ((vue3d ? 240 : 266) * f));
-  const places = Object.fromEntries(Object.entries(DEBOUT).map(([nom, [x, part, taille]]) =>
-    [nom, [Math.round(x * f), Math.round(milieu * part * (vue3d && part > 0 ? 0.965 : 1)), Number((taille * f * k).toFixed(2))]])); // la perspective agrandit ce qui est près
-  return { places, haut: true };
+  return { ...angles, ...(telephone && (marins ? TELEPHONE_MARINS(large) : haut ? TELEPHONE_GRANDE : TELEPHONE)) };
 }
 export const pose = ([x, y, taille = 1], suite = '') => `translate(${x} ${y}) scale(${taille}) ${suite}`;
 const en = (lieu, contenu, suite = '') => (lieu ? `<g transform="${pose(lieu, suite)}">${contenu}</g>` : '');

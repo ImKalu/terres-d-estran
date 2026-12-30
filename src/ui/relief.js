@@ -138,12 +138,7 @@ const COS30 = Math.cos(Math.PI / 6);
 // Le cadre est un hexagone couché. Sur la grande île, ses pans inclinés reculent de plus.pan et ses bords
 // du haut et du bas de plus.haut ; pour l'île de base, tout est à zéro et l'hexagone est régulier.
 export const PLUS_ZERO = { pan: 0, haut: 0 };
-// Sur un écran en hauteur, l'archipel des Marins est couché sur le côté : plus.debout échange les deux axes.
 export function coinsCadre(rayon, plus = PLUS_ZERO) {
-  const coins = coinsCouches(rayon, plus);
-  return plus.debout ? coins.map(([x, y]) => [y, x]) : coins;
-}
-function coinsCouches(rayon, plus) {
   const [pan, haut] = [rayon * COS30 + plus.pan, rayon * COS30 + plus.haut];
   const [cote, coin] = [pan / COS30, (pan - haut / 2) / COS30];
   return [[cote, 0], [coin, haut], [-coin, haut], [-cote, 0], [-coin, -haut], [coin, -haut]];
@@ -152,7 +147,7 @@ function coinsCouches(rayon, plus) {
 // Contour du cadre aux coins adoucis, avec de légères ondulations de courbe de niveau.
 function contour(rayon, ondulation, phase, plus) {
   const n = 180;
-  const coins = coinsCouches(rayon, plus).map(([x, y]) => [Math.atan2(y, x), Math.hypot(x, y)]);
+  const coins = coinsCadre(rayon, plus).map(([x, y]) => [Math.atan2(y, x), Math.hypot(x, y)]);
   const pans = [30, 90, 150, 210, 270, 330].map((d) => [(d * Math.PI) / 180, rayon * COS30 + (d % 180 === 90 ? plus.haut : plus.pan)]);
   return Array.from({ length: n }, (_, i) => {
     const a = (Math.PI * 2 * i) / n;
@@ -160,8 +155,7 @@ function contour(rayon, ondulation, phase, plus) {
     const coinProche = coins.reduce((m, c) => (Math.cos(a - c[0]) > Math.cos(a - m[0]) ? c : m));
     const r = Math.min(droit, coinProche[1] * 0.975)
       + ondulation * (0.5 * Math.sin(5 * a + phase) + 0.32 * Math.sin(11 * a + phase * 2.3) + 0.18 * Math.sin(23 * a + phase * 4));
-    const [x, y] = [r * Math.cos(a), r * Math.sin(a)];
-    return plus.debout ? [y, x * PENTE] : [x, y * PENTE];
+    return [r * Math.cos(a), r * Math.sin(a) * PENTE];
   });
 }
 // Fines couches de bois superposées, comme une carte topographique : chaque couche déborde

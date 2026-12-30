@@ -13,6 +13,9 @@ const derniers = {};
 let musique = null; // élément <audio>, prêt dès que le fichier est chargé
 let branchee = false;
 let arret = null;
+let retenue = false; // pendant l'intro, la musique se tait pour laisser entendre la mer
+let decodes = null; // promesse : tous les effets sont prêts
+const volumeMusique = () => (retenue ? 0 : VOLUME_MUSIQUE);
 
 const octets = (b64) => {
   const s = atob(b64);
@@ -83,7 +86,7 @@ function preparerMusique() {
     });
     lecteur.addEventListener('ended', () => {
       lecteur.currentTime = 0;
-      if (reglages.musique) lecteur.play().then(() => fondu(VOLUME_MUSIQUE, 3500)).catch(() => {});
+      if (reglages.musique) lecteur.play().then(() => fondu(volumeMusique(), 3500)).catch(() => {});
     });
     const memoriser = () => { try { localStorage.setItem(CLE_POSITION, String(Math.floor(lecteur.currentTime))); } catch { /* idem */ } };
     setInterval(() => { if (!lecteur.paused) memoriser(); }, 5000);
@@ -101,10 +104,11 @@ function lancerMusique() {
     branchee = true;
   }
   if (!musique.paused) return;
-  musique.play().then(() => fondu(VOLUME_MUSIQUE, 2500)).catch(() => {});
+  musique.play().then(() => fondu(volumeMusique(), 2500)).catch(() => {});
 }
 
-function reveiller() {
+// Dès l'ouverture, pour que tout soit prêt au premier geste.
+function preparerEffets() {
   const Contexte = window.AudioContext || window.webkitAudioContext;
   if (!contexte && Contexte && document.getElementById('sons')) {
     contexte = new Contexte();
@@ -114,17 +118,37 @@ function reveiller() {
     sortieEffets.connect(contexte.destination);
     sortieMusique.connect(contexte.destination);
     const sources = JSON.parse(document.getElementById('sons').textContent || '{}');
-    for (const [nom, b64] of Object.entries(sources)) {
-      contexte.decodeAudioData(octets(b64).buffer, (t) => { tampons[nom] = t; }, () => {});
-    }
+    decodes = Promise.all(Object.entries(sources).map(([nom, b64]) => new Promise((suite) => {
+      contexte.decodeAudioData(octets(b64).buffer, (t) => { tampons[nom] = t; suite(); }, suite);
+    })));
   }
+}
+
+function reveiller() {
+  preparerEffets();
   if (contexte && contexte.state !== 'running') contexte.resume();
   if (reglages.musique) preparerMusique();
   lancerMusique();
 }
 
+// Le son peut-il partir maintenant ? Sur iPhone, jamais avant d'avoir touché l'écran.
+export async function sonPossible() {
+  if (!contexte) return true; // pas de son du tout : rien à attendre
+  const delai = (ms) => new Promise((suite) => { setTimeout(suite, ms); });
+  contexte.resume().catch(() => {});
+  await Promise.race([decodes, delai(900)]);
+  if (contexte.state !== 'running') await delai(120);
+  return contexte.state === 'running';
+}
+
+export function retenirMusique(oui) {
+  retenue = oui;
+  if (musique && contexte && branchee && reglages.musique) fondu(volumeMusique(), oui ? 500 : 3500);
+}
+
 export function brancherSons(r) {
   reglages = r;
+  preparerEffets();
   // Au doigt, Safari n'accepte que la fin du geste (pointerup, click) : on écoute les deux.
   for (const type of ['pointerdown', 'pointerup', 'click', 'keydown']) document.addEventListener(type, reveiller, { capture: true });
   // Chargée d'avance, la musique peut partir dès le premier geste.
@@ -140,10 +164,11 @@ export function brancherSons(r) {
 }
 
 // vitesse change aussi la hauteur : de quoi varier un même son sans le répéter à l'identique.
+// Renvoie de quoi l'arrêter, en fondu sur `ms`, même s'il n'a pas encore commencé ; null s'il ne joue pas.
 export function jouer(nom, { volume = 1, vitesse = 1, delai = 0 } = {}) {
-  if (!reglages.effets || !contexte || !tampons[nom]) return;
+  if (!reglages.effets || !contexte || !tampons[nom]) return null;
   const quand = contexte.currentTime + delai / 1000;
-  if (derniers[nom] !== undefined && Math.abs(quand - derniers[nom]) < 0.045) return;
+  if (derniers[nom] !== undefined && Math.abs(quand - derniers[nom]) < 0.045) return null;
   derniers[nom] = quand;
   const source = contexte.createBufferSource();
   source.buffer = tampons[nom];
@@ -152,12 +177,20 @@ export function jouer(nom, { volume = 1, vitesse = 1, delai = 0 } = {}) {
   gain.gain.value = volume;
   source.connect(gain).connect(sortieEffets);
   source.start(quand);
+  return (ms = 0) => {
+    const t = contexte.currentTime;
+    const v = gain.gain.value;
+    gain.gain.cancelScheduledValues(t);
+    gain.gain.setValueAtTime(v, t);
+    gain.gain.linearRampToValueAtTime(0, t + ms / 1000);
+    source.stop(t + ms / 1000);
+  };
 }
 export const varier = (x = 0.08) => 1 + (Math.random() * 2 - 1) * x;
 
 export function appliquerMusique() {
   if (!musique || !contexte) return;
-  if (reglages.musique) { if (musique.paused) lancerMusique(); else fondu(VOLUME_MUSIQUE, 600); } else fondu(0, 500);
+  if (reglages.musique) { if (musique.paused) lancerMusique(); else fondu(volumeMusique(), 600); } else fondu(0, 500);
 }
 
 // Pour les vérifications automatiques.

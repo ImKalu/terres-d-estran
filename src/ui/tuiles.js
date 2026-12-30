@@ -91,8 +91,8 @@ const DECORS = {
 export function dessinMer(id) {
   const al = aleaGraine(id * 104729 + 5);
   const vaguelettes = Array.from({ length: 3 }, (_, i) => { const [x, y] = [al.reel() * 70 - 50, -42 + i * 34 + al.reel() * 14]; return `M${f1(x)} ${f1(y)}q7 -8 14 0t14 0`; }).join('');
-  return { contour: `<polygon points="${pointsHex(98.5)}" fill="#ffffff" fill-opacity="${id % 3 === 0 ? '.055' : '.02'}" stroke="#d5f0ef" stroke-width="1.800" stroke-opacity=".34"/>`,
-    vagues: `<path d="${vaguelettes}" fill="none" stroke="#c9eceb" stroke-width="3" stroke-linecap="round" opacity=".34"/>` };
+  return `<polygon points="${pointsHex(98.5)}" fill="#ffffff" fill-opacity="${id % 3 === 0 ? '.055' : '.02'}" stroke="#d5f0ef" stroke-width="1.800" stroke-opacity=".34"/>
+    <path d="${vaguelettes}" fill="none" stroke="#c9eceb" stroke-width="3" stroke-linecap="round" opacity=".34"/>`;
 }
 
 export const couleurSol = (terrain) => DECORS[terrain].fond;

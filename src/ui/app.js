@@ -17,10 +17,10 @@ import * as D from './dialogues.js';
 import { echapper, lot, phrase } from './textes.js';
 import { VITESSES, REFLEXION, LECTURE_OFFRE, LECTURE_RESULTAT, APPEL, pause, mouvementReduit } from './temps.js';
 import { sceneDes, envolee, positionJoueur, rangerScenes } from './scenes.js';
-import { brancherSons, jouer, varier, appliquerMusique, etatSons } from './sons.js';
+import { brancherSons, jouer, varier, appliquerMusique, sonPossible, retenirMusique, etatSons } from './sons.js';
 import { brancherInstallation, conseilInstallation, installer as installerJeu } from './installation.js';
 import { THEMES, choix as pieces } from './themes.js';
-import { jouerIntro } from './intro.js';
+import { dessinScene, animerScene } from './intro.js';
 import { sauverPartie, chargerPartie, sauverReglages, chargerReglages } from './sauvegarde.js';
 
 const HUMAIN = 0;
@@ -41,6 +41,7 @@ if (!reglages.joueurs) {
   reglages.joueurs = chargerReglages().niveaux ? Math.max(3, D.NOMS_BOTS.length - absents + 1) : 4;
 }
 delete reglages.nb;
+delete reglages.introVue;
 reglages.niveaux = D.NOMS_BOTS.map((_, i) => (NIVEAUX[reglages.niveaux[i]] ? reglages.niveaux[i] : 'moyen'));
 if (!THEMES[reglages.theme]) reglages.theme = 'village';
 pieces.theme = reglages.theme;
@@ -62,8 +63,9 @@ let sauvegardeOk = true;
 function uiVide() {
   return { mode: null, panneau: null, dev: null, joueur: null, lot: {}, donne: {}, recoit: {}, fantome: null, fantomeDepuis: 0, bateau: null };
 }
-// Téléphones (dans les deux sens) et petites tablettes : même seuil que la feuille de style.
+// Mêmes seuils que la feuille de style. Le jeu ne se joue que couché : debout, il attend qu'on tourne le téléphone.
 const PETIT = matchMedia('(max-width: 999px), (max-height: 520px)');
+const DEBOUT = matchMedia('(orientation: portrait) and (max-width: 999px)');
 let approche = false; // la vue s'est rapprochée de la pièce que je suis en train de poser
 const facteur = () => VITESSES[reglages.vitesse].facteur;
 const enJeu = () => !$('jeu').hidden;
@@ -363,6 +365,7 @@ function sonner(evenements) {
 
 // ---------------------------------------------------------------- déroulement
 
+// Met une partie en place ; le plateau se dessine à l'entrée en jeu.
 function installer(p) {
   clearTimeout(minuterie);
   sequence += 1;
@@ -376,13 +379,11 @@ function installer(p) {
   resultatOffre = false;
   offreDepuis = performance.now();
   finMontree = p.etat.phase === 'fin';
-  dessinerPlateau();
 }
 
 function dessinerPlateau() {
   plateau?.fermer();
-  plateau = creerPlateau($('plateau'), partie.etat, surPlateau, { vue3d: reglages.vue3d, compact: PETIT.matches, theme: reglages.theme,
-    surSens: () => { if (enJeu() && $('passer').hidden) { dessinerPlateau(); rendre(); } } });
+  plateau = creerPlateau($('plateau'), partie.etat, surPlateau, { vue3d: reglages.vue3d, compact: PETIT.matches, theme: reglages.theme });
   approche = false;
 }
 
@@ -400,7 +401,7 @@ function agir(type, details = {}) {
 
 function planifier() {
   clearTimeout(minuterie);
-  if (occupe || !partie || !enJeu()) return;
+  if (occupe || !partie || !enJeu() || DEBOUT.matches) return;
   const { etat, meta } = partie;
   const f = facteur();
   if (etat.phase === 'fin') {
@@ -483,7 +484,7 @@ function basculer(cle) {
   reglages[cle] = !reglages[cle];
   if (cle === 'musique') appliquerMusique();
   memoriser();
-  if (!enJeu()) $('sons-accueil').innerHTML = D.bascules(reglages);
+  if ($('sons-accueil')) $('sons-accueil').innerHTML = D.bascules(reglages);
   jouer('clic');
 }
 
@@ -543,16 +544,19 @@ const COMMANDES = {
     jouer('clic');
   },
   // Écran de départ
-  niveauBot(i) { reglages.niveaux[i] = D.niveauSuivant(reglages.niveaux[i]); actualiserAccueil(); },
-  objectif(d) {
-    const cle = reglages.marins ? 'objectifMarins' : 'objectif';
-    const { min, max } = SCENARIOS[scenarioVoulu()].objectif;
-    reglages[cle] = Math.min(max, Math.max(min, reglages[cle] + Number(d)));
-    actualiserAccueil();
+  mode(val) {
+    reglages.marins = val === 'marins';
+    sauverReglages(reglages);
+    ouvrir(D.nouvelle(reglages, enCours()), (choix) => { if (choix === 'commencer') commencer(); });
+    actualiserNouvelle();
   },
-  onglet(nom) {
-    for (const b of document.querySelectorAll('.onglets [role="tab"]')) b.setAttribute('aria-selected', String(b.dataset.val === nom));
-    for (const p of document.querySelectorAll('.page')) p.inert = p.dataset.page !== nom;
+  profil: () => ouvrir(D.monProfil(reglages)),
+  reglages: () => ouvrir(D.reglages(reglages)),
+  niveauBot(i) { reglages.niveaux[i] = D.niveauSuivant(reglages.niveaux[i]); actualiserNouvelle(); },
+  objectif(d) {
+    const { min, max } = SCENARIOS[scenarioPour(reglages.joueurs, reglages.marins)].objectif;
+    reglages[cleObjectif()] = Math.min(max, Math.max(min, reglages[cleObjectif()] + Number(d)));
+    actualiserNouvelle();
   },
   revoirIntro: () => montrerIntro(),
   zoomPlus: () => plateau.camera.zoomer(1.25),
@@ -562,7 +566,7 @@ const COMMANDES = {
   installer: () => installerJeu(),
   passerEntree() { sequence += 1; },
   menu: () => montrerAccueil(),
-  reprendre() { montrerJeu(); rendre(); planifier(); },
+  reprendre() { montrerJeu(); dessinerPlateau(); rendre(); planifier(); },
   aide: () => ouvrir(D.aide()),
 };
 
@@ -582,7 +586,7 @@ function couperSon() { // coupe tout, ou remet tout
   reglages.effets = !actif;
   appliquerMusique();
   memoriser();
-  if (!enJeu()) $('sons-accueil').innerHTML = D.bascules(reglages); else annoncer(actif ? 'Son coupé.' : 'Son activé.');
+  if ($('sons-accueil')) $('sons-accueil').innerHTML = D.bascules(reglages); else if (enJeu()) annoncer(actif ? 'Son coupé.' : 'Son activé.');
 }
 const RACCOURCIS = {
   ' ': () => { if (ui.fantome) surPlateau('valider'); else cliquer('#actions [data-act="lancer"]'); },
@@ -635,40 +639,52 @@ function montrerFin() {
   ouvrir(D.fin(partie.etat, HUMAIN), (choix) => { if (choix === 'nouvelle') montrerAccueil(); });
 }
 
-// L'île de l'écran de départ : celle de la partie en cours, puis, dès qu'on touche à un réglage, celle qui attend :
-// variante, nombre de joueurs, pièces et couleurs choisis. Les bots s'y sont déjà installés.
-let vitrine = null;
-let menuTouche = false;
-const ilesNeuves = {};
+// Une touche sur le bois, autour d'une fenêtre du menu, la referme.
+$('fenetre').addEventListener('click', (ev) => { if (ev.target === $('fenetre') && ev.target.querySelector('.legere')) ev.target.close(''); });
+$('fenetre').addEventListener('input', ({ target: { name, value } }) => {
+  if (!D.CHAMPS.includes(name)) return;
+  if (name === 'nom') reglages.nom = value.trim() || 'Toi';
+  else if (name === 'vue') reglages.vue3d = value === '3d';
+  else if (name === 'joueurs') reglages.joueurs = Number(value);
+  else reglages[name] = value; // couleur, theme, vitesse
+  pieces.theme = reglages.theme;
+  if (name === 'joueurs') { actualiserNouvelle(); return; }
+  sauverReglages(reglages);
+  if (name === 'nom' || name === 'couleur') memeJoueur();
+  if (name === 'couleur') { $('mon-profil').outerHTML = D.boutonProfil(reglages); $('mes-pieces').innerHTML = D.pieces(reglages); }
+  if (name === 'couleur' || name === 'theme') dessinerScene();
+});
+
+const enCours = () => Boolean(partie) && partie.etat.phase !== 'fin';
 const nbBots = () => reglages.joueurs - 1;
-const scenarioVoulu = () => scenarioPour(reglages.joueurs, reglages.marins);
-function ileAMontrer() {
-  if (partie && !menuTouche && partie.etat.phase !== 'fin') return partie.etat;
-  const voulue = scenarioVoulu();
-  const couleurs = [reglages.couleur, ...couleursBots(reglages.couleur, nbBots())];
-  const cle = `${voulue}${reglages.joueurs}`;
-  if (!ilesNeuves[cle]) {
-    let e = creerPartie({ joueurs: couleurs.map((couleur, i) => ({ nom: `${i}`, couleur })), scenario: voulue }, alea);
-    while (e.phase.startsWith('placement')) e = jouerBot(e, e.actif, 'fort', alea, {}).etat;
-    ilesNeuves[cle] = e;
-  }
-  const e = ilesNeuves[cle];
-  return { ...e, joueurs: e.joueurs.map((p, i) => ({ ...p, couleur: couleurs[i] })) };
+const cleObjectif = () => (reglages.marins ? 'objectifMarins' : 'objectif');
+
+// Mon nom et ma couleur valent aussi pour la partie en cours. Les bots changent de teinte pour rester distincts.
+function memeJoueur() {
+  if (!enCours()) return;
+  const autres = couleursBots(reglages.couleur, partie.etat.joueurs.length - 1);
+  const joueurs = partie.etat.joueurs.map((p, i) => (i === HUMAIN ? { ...p, nom: reglages.nom, couleur: reglages.couleur } : { ...p, couleur: autres[i - 1] }));
+  partie.etat = { ...partie.etat, joueurs };
+  etatVu = partie.etat;
+  sauverPartie(partie);
 }
-function montrerVitrine() {
-  fermerVitrine();
-  const etat = ileAMontrer();
-  vitrine = creerPlateau($('vitrine'), etat, () => {}, { vue3d: reglages.vue3d, compact: PETIT.matches, theme: reglages.theme, surSens: () => { if (!enJeu()) montrerVitrine(); } });
-  vitrine.maj(vue(etat, HUMAIN), [], null);
+
+// Tout ce qui dépend d'un choix de la fenêtre « nouvelle partie » : bots, points, avertissement.
+function actualiserNouvelle() {
+  const f = $('fenetre').querySelector('.partie');
+  const objectif = reglages[cleObjectif()];
+  f.elements.objectifVu.value = objectif;
+  f.querySelector('[data-note]').hidden = reglages.marins || !([4, 6].includes(reglages.joueurs) && objectif >= 14);
+  maj($('bots'), D.bots(reglages.niveaux, couleursBots(reglages.couleur, nbBots())));
+  sauverReglages(reglages);
 }
-function fermerVitrine() {
-  vitrine?.fermer();
-  vitrine = null;
-  $('vitrine')?.replaceChildren();
+
+function dessinerScene() {
+  $('scene').innerHTML = dessinScene({ theme: reglages.theme, couleur: COULEURS_JOUEURS[reglages.couleur], autre: COULEURS_JOUEURS[couleursBots(reglages.couleur, 1)[0]] });
 }
 
 function montrerJeu() {
-  fermerVitrine();
+  intro?.taire();
   $('accueil').hidden = true;
   $('jeu').hidden = false;
   $('vitesse').value = reglages.vitesse;
@@ -678,55 +694,62 @@ function montrerAccueil() {
   clearTimeout(minuterie);
   $('jeu').classList.remove('tiroir');
   if (partie) installer(partie); // abandonne proprement une animation en cours
-  fermerVitrine();
+  plateau?.fermer();
+  plateau = null;
   $('jeu').hidden = true;
   $('accueil').hidden = false;
-  const enCours = partie && partie.etat.phase !== 'fin';
-  const { etat } = partie || {};
-  $('accueil').innerHTML = D.accueil(reglages, enCours ? (etat.tour ? `tour ${etat.tour}` : 'mise en place') : null);
-  $('accueil').scrollTop = 0;
-  const form = $('reglages');
-  form.addEventListener('input', (ev) => {
-    const { name, value } = ev.target;
-    if (name === 'nom') return;
-    if (name === 'vue') reglages.vue3d = value === '3d';
-    else if (name === 'variante') reglages.marins = value === 'marins';
-    else if (name === 'joueurs') reglages.joueurs = Number(value);
-    else reglages[name] = value; // couleur, theme, vitesse
-    pieces.theme = reglages.theme;
-    if (name !== 'vitesse') { menuTouche = menuTouche || name !== 'vue'; montrerVitrine(); }
-    actualiserAccueil();
-  });
-  form.addEventListener('submit', (ev) => { ev.preventDefault(); commencer(new FormData(form)); });
-  menuTouche = false;
-  actualiserAccueil();
-  montrerVitrine();
-}
-// Tout ce qui dépend d'un choix du formulaire : bots, points, aperçu des pièces, avertissement.
-function actualiserAccueil() {
-  const f = $('reglages');
-  const objectif = reglages.marins ? reglages.objectifMarins : reglages.objectif;
-  f.elements.objectifVu.value = objectif;
-  f.querySelector('[data-note]').hidden = reglages.marins || !([4, 6].includes(reglages.joueurs) && objectif >= 14);
-  maj($('bots'), D.bots(reglages.niveaux, couleursBots(reglages.couleur, nbBots())));
-  maj($('themes'), D.themes(reglages));
+  $('accueil').className = 'arrive';
+  $('accueil').innerHTML = D.accueil(reglages, enCours());
+  dessinerScene();
 }
 
-// Titre animé : au lancement, ou en touchant le titre du menu.
-async function montrerIntro() {
-  $('accueil').classList.remove('arrive');
-  await jouerIntro({ theme: reglages.theme, couleur: COULEURS_JOUEURS[reglages.couleur], autre: COULEURS_JOUEURS[couleursBots(reglages.couleur, 1)[0]] });
-  reglages.introVue = true;
-  sauverReglages(reglages);
-  $('accueil').classList.add('arrive');
+// Lever de rideau : la mer couvre tout, puis se retire et découvre l'île ; le menu se pose autour.
+// Au lancement, il attend que le téléphone soit couché. Le navigateur n'autorise le son qu'après un geste :
+// tant qu'il le refuse, un gros bouton attend au milieu de l'eau. Ensuite, une touche mène droit au menu.
+let intro = null;
+const attendre = (possible, brancher) => new Promise((suite) => { if (possible()) suite(); else brancher(suite); });
+async function montrerIntro(lancement = false) {
+  const a = $('accueil');
+  if (mouvementReduit() || a.classList.contains('intro')) return;
+  intro?.taire();
+  a.className = 'avant';
+  retenirMusique(true);
+  if (lancement) {
+    await attendre(() => !DEBOUT.matches, (suite) => DEBOUT.addEventListener('change', suite, { once: true }));
+    if (reglages.effets && !(await sonPossible())) {
+      a.classList.add('attend');
+      await premierGeste();
+      await sonPossible();
+    }
+  }
+  a.className = 'intro';
+  intro = animerScene(a);
+  premierGeste().then(intro.sauter);
+  await intro.fini;
+  oublierGeste();
+  a.className = 'arrive';
+  retenirMusique(false);
 }
+// Une touche n'importe où, ou n'importe quelle touche du clavier. Elle ne sert qu'à ça.
+let oublierGeste = () => {};
+const premierGeste = () => new Promise((suite) => {
+  const geste = (ev) => {
+    if (ev.type === 'keydown' && ['Tab', 'Shift', 'Control', 'Alt', 'Meta'].includes(ev.key)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    oublierGeste();
+    suite();
+  };
+  oublierGeste();
+  oublierGeste = () => { for (const type of ['click', 'keydown']) document.removeEventListener(type, geste, true); oublierGeste = () => {}; };
+  for (const type of ['click', 'keydown']) document.addEventListener(type, geste, true);
+});
 
-async function commencer(f) {
-  reglages.nom = f.get('nom').trim() || 'Toi';
-  sauverReglages(reglages);
+async function commencer() {
   installer(fabriquer());
   sauverPartie(partie);
   montrerJeu();
+  dessinerPlateau();
   annoncer('');
   if (facteur() > 0 && !mouvementReduit()) {
     occupe = true;
@@ -764,11 +787,8 @@ function demarrer() {
   brancherSons(reglages);
   brancherInstallation(() => { const z = $('installation'); if (z) z.innerHTML = conseilInstallation(); });
   $('ouvrir-tiroir').innerHTML = icone('menu');
-  // Passage portrait / paysage ou fenêtre redimensionnée : le plateau change de proportions.
-  PETIT.addEventListener('change', () => {
-    if (partie) { dessinerPlateau(); if (enJeu()) rendre(); }
-    if (!enJeu()) montrerVitrine();
-  });
+  PETIT.addEventListener('change', () => { if (enJeu()) { dessinerPlateau(); rendre(); } }); // fenêtre redimensionnée
+  DEBOUT.addEventListener('change', planifier); // la partie s'arrête debout, et repart couchée
   window.estran = { sons: etatSons }; // pour les vérifications automatiques
   $('vitesse').innerHTML = D.optionsVitesse(reglages.vitesse);
   $('vitesse').addEventListener('change', (ev) => {
@@ -777,14 +797,8 @@ function demarrer() {
     planifier();
   });
   const reprise = chargerPartie();
-  const enCours = reprise && reprise.etat.phase !== 'fin';
-  if (enCours) installer(reprise);
-  // Une partie en cours reprend directement ; l'intro se montre alors une seule fois, à la première ouverture.
-  if (enCours && reglages.introVue) {
-    montrerJeu();
-    annoncer(`Partie reprise${reprise.etat.tour ? ` au tour ${reprise.etat.tour}` : ''}.`);
-    rendre();
-    planifier();
-  } else { montrerAccueil(); montrerIntro(); }
+  if (reprise && reprise.etat.phase !== 'fin') installer(reprise);
+  montrerAccueil();
+  montrerIntro(true);
 }
 demarrer();

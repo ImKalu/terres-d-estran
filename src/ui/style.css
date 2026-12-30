@@ -25,13 +25,13 @@ h1, h2, h3 { line-height: 1.1; }
 .ico { width: 1.25em; height: 1.25em; fill: currentColor; flex: none; }
 
 /* Une pièce de bois peinte : une face, une tranche dessous, son ombre sur la table. Elle s'enfonce quand on appuie. */
-.batir, .plein, .accepter, .refuser, button.fleche, .res, .carte-r, .carte-d, .entete, .score, #ouvrir-tiroir, .barre button, .barre select, .outils button, .reprendre, .carre,
+.batir, .plein, .accepter, .refuser, button.fleche, .res, .carte-r, .carte-d, .entete, .score, #ouvrir-tiroir, .barre button, .barre select, .outils button, .installer, .coin, .mode,
 .choix button, .ressources button, .couleurs i, .segments span, .bascules button, #passer {
   --face: var(--hetre); --tranche: var(--hetre2); --ep: 5px;
   background-color: var(--face); border-radius: 14px;
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, .32), 0 var(--ep) 0 var(--tranche), 0 calc(var(--ep) + 4px) 9px rgba(20, 8, 2, .4);
 }
-button:is(.batir, .plein, .accepter, .refuser, .fleche, .carte-d, .entete, .reprendre, .carre, #ouvrir-tiroir, #passer):active:not(:disabled, [aria-disabled="true"]), :is(.barre, .outils, .choix, .ressources, .bascules) button:active { transform: translateY(3px); --ep: 2px; }
+button:is(.batir, .plein, .accepter, .refuser, .fleche, .carte-d, .entete, .installer, .coin, .mode, #ouvrir-tiroir, #passer):active:not(:disabled, [aria-disabled="true"]), :is(.barre, .outils, .choix, .ressources, .bascules) button:active { transform: translateY(3px); --ep: 2px; }
 .score, #feuille, .volet, .fiche, #consigne { background-image: var(--fil); }
 
 .jeu { position: relative; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 8px; height: 100dvh; padding: 14px 18px 18px; overflow: hidden; overflow: clip; }
@@ -231,7 +231,7 @@ kbd { display: inline-block; padding: 1px 8px; border-radius: 7px; border: 1.500
 .fermer { display: grid; place-items: center; width: 44px; height: 44px; margin: -7px -8px -7px 0; background: none; } .fermer .ico { width: 17px; height: 17px; }
 .plein, .accepter, .refuser { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 8px 12px; color: #fff; font-weight: 600; font-size: 17px; line-height: 1.1; }
 .plein, .accepter { --face: var(--oui); --tranche: var(--oui2); }
-.plein.second, .carre { --face: #d8b17a; --tranche: var(--hetre2); color: var(--encre); }
+.plein.second { --face: #d8b17a; --tranche: var(--hetre2); color: var(--encre); }
 .refuser { --face: var(--non); --tranche: var(--non2); }
 .plein:disabled { --face: #cda66d; --tranche: #a37440; color: #7d5a34; }
 .fiche .discret { min-height: 46px; padding: 8px 14px; border-radius: 14px; background: var(--rainure); font-weight: 600; }
@@ -321,12 +321,13 @@ footer { position: relative; z-index: 6; display: flex; align-items: flex-end; j
 .batir.echanger { color: var(--encre); }
 .batir[aria-disabled="true"] { --face: var(--fane); --tranche: var(--fane2); color: #6a4a28; }
 .batir.choisi { outline: 3px solid var(--creme); outline-offset: -1px; }
-@media (hover: hover) { button:is(.batir, .plein, .accepter, .refuser, .fleche, .reprendre, .carre, .carte-d):hover:not(:disabled, [aria-disabled="true"]) { filter: brightness(1.07); } }
+@media (hover: hover) { button:is(.batir, .plein, .accepter, .refuser, .fleche, .installer, .carte-d, .coin, .mode, .lever):hover:not(:disabled, [aria-disabled="true"]) { filter: brightness(1.07); } }
 /* Un disque peint, serti dans une rondelle de hêtre */
-.batir.principal { --face: var(--oui); --tranche: var(--oui2); position: relative; top: -18px; width: 98px; height: 98px; margin: -20px 6px; gap: 5px; border-radius: 50%; color: #fff; font-size: 15px;
+.batir.principal { position: relative; top: -18px; width: 98px; height: 98px; margin: -20px 6px; gap: 5px; font-size: 15px; }
+.batir.principal, .lever { --face: var(--oui); --tranche: var(--oui2); border-radius: 50%; background-color: var(--face); color: #fff;
   box-shadow: inset 0 3px 0 rgba(255, 255, 255, .34), inset 0 -4px 0 var(--tranche), 0 0 0 6px var(--cercle, var(--hetre)), 0 8px 0 6px var(--cercle2, var(--hetre2)), 0 15px 16px 5px rgba(20, 8, 2, .5); }
 .batir.principal > .ico { width: 42px; height: 42px; }
-.batir.principal:active:not(:disabled) { transform: translateY(5px); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .34), inset 0 -4px 0 var(--tranche), 0 0 0 6px var(--hetre), 0 3px 0 6px var(--hetre2), 0 8px 10px 5px rgba(20, 8, 2, .5); }
+:is(.batir.principal, .lever):active:not(:disabled) { transform: translateY(5px); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .34), inset 0 -4px 0 var(--tranche), 0 0 0 6px var(--hetre), 0 3px 0 6px var(--hetre2), 0 8px 10px 5px rgba(20, 8, 2, .5); }
 .batir.principal:disabled { --face: #8d6a40; --tranche: #6d4e2b; --cercle: var(--fane); --cercle2: var(--fane2); color: #c9a877; }
 /* À moi de lancer : les dés invitent à cliquer */
 .batir.des:not(:disabled) > .ico { animation: inviter 1.6s ease-in-out infinite; }
@@ -355,35 +356,52 @@ dialog::backdrop { background: #1a0d06a6; }
 .scores thead th { font-size: 13px; color: var(--encre2); }
 .scores .gagnant { background: var(--creme); }
 
-/* Écran de départ : le plateau sur la table, le titre, et une planche pour régler la partie */
-#accueil { position: fixed; inset: 0; overflow: hidden auto; }
-.salle { position: relative; min-height: 100%; overflow: hidden; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 410px; gap: 18px 40px; padding: 30px 60px 34px; }
-.vitrine { position: relative; grid-area: 2 / 1; margin: 0 0 -10px; }
-.salle > h1 button { background: none; padding: 0; color: inherit; text-shadow: inherit; line-height: inherit; }
-.salle > h1 { position: relative; grid-column: 1; justify-self: center; font-size: clamp(50px, 6vw, 84px); line-height: 1; white-space: nowrap; color: var(--creme); z-index: 1; text-shadow: 0 .04em 0 #e0b67c, 0 .1em 0 #7d4a1f, 0 .18em .28em rgba(15, 5, 0, .7); }
-.depart { position: relative; grid-area: 1 / 2 / 3 / 3; align-self: center; display: grid; gap: 20px; }
-.reprendre { --face: var(--oui); --tranche: var(--oui2); --ep: 6px; display: flex; align-items: center; justify-content: space-between; min-height: 54px; padding: 6px 20px; border-radius: 18px; color: #fff; font-size: 18px; } .reprendre b { font-size: 21px; font-weight: 600; }
-.reprendre.installer { --face: #d8b17a; --tranche: var(--hetre2); display: grid; gap: 1px; color: var(--encre); text-align: left; font-size: 15px; width: 100%; } .reprendre.installer b { font-size: 18px; }
-#accueil .fiche { width: 100%; gap: 0; padding: 14px 13px 17px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, .4), 0 7px 0 var(--hetre2), 0 16px 28px rgba(20, 8, 2, .5); }
+/* Écran de départ : le titre, le plateau, puis une rangée de boutons dessous. Tout grandit avec l'écran (--u). */
+#accueil { --u: min(1vw, 1.6dvh); --titre: calc(var(--u) * 6.7); --haut: calc(max(10px, var(--u) * 1.6) + env(safe-area-inset-top)); --bas: calc(max(12px, var(--u) * 2) + env(safe-area-inset-bottom) * .4);
+  --case: max(190px, var(--u) * 17); --rang: max(56px, var(--u) * 6);
+  --dessus: calc(var(--haut) + var(--titre) + max(9px, var(--u) * 1.300)); --dessous: calc(var(--bas) + var(--rang) + max(17px, var(--u) * 2.100)); /* place prise au-dessus et au-dessous du plateau */ position: fixed; inset: 0; overflow: hidden; -webkit-user-select: none; user-select: none; }
+#accueil h1 { position: absolute; z-index: 1; top: var(--haut); left: 0; right: 0; text-align: center; font-size: var(--titre); line-height: 1; white-space: nowrap; color: var(--creme); text-shadow: 0 .04em 0 #e0b67c, 0 .1em 0 #7d4a1f, 0 .18em .28em rgba(15, 5, 0, .7); pointer-events: none; }
+#accueil h1 button { padding: 0; background: none; color: inherit; font: inherit; text-shadow: inherit; pointer-events: auto; }
+.mot, .lettre { display: inline-block; }
+.scene { position: absolute; inset: var(--dessus) 0 var(--dessous); } .scene svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.scene :is(.terre, .surgit, .tangue) { transform-box: fill-box; transform-origin: center; }
+.navire { transform: translate(358px, 185px); } .mouette { transform: translate(-3000px, 0); }
+.houle { animation: rouler 7s ease-in-out infinite alternate; } .houle:nth-child(even) { animation-duration: 9s; animation-direction: alternate-reverse; } @keyframes rouler { from { transform: translateX(-56px); } to { transform: translateX(56px); } }
+.tangue { animation: tanguer 2.200s ease-in-out infinite alternate; } @keyframes tanguer { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+/* Dans les coins : moi, peint à ma couleur, et les réglages */
+.coin { position: absolute; z-index: 2; top: var(--haut); display: grid; place-items: center; width: max(46px, var(--u) * 4.200); height: max(44px, var(--u) * 4); right: calc(max(14px, var(--u) * 2) + env(safe-area-inset-right)); }
+#mon-profil { right: auto; left: calc(max(14px, var(--u) * 2) + env(safe-area-inset-left)); }
+.coin .ico { width: 55%; height: 55%; }
+.modes { position: absolute; z-index: 1; left: 0; right: 0; bottom: var(--bas); display: flex; justify-content: center; gap: max(12px, var(--u) * 1.600); padding-inline: calc(12px + env(safe-area-inset-left)) calc(12px + env(safe-area-inset-right)); }
+.mode { --ep: 7px; display: flex; align-items: center; gap: .55em; flex: 0 1 var(--case); min-width: 0; height: var(--rang); padding: 6px 10px 6px 7px; border-radius: 17px; background-image: var(--fil); font-size: max(22px, var(--u) * 2.100); }
+.mode.reprendre { --face: var(--oui); --tranche: var(--oui2); flex: none; padding: 0 1.05em; background-image: none; color: #fff; } .mode.reprendre b { padding: 0; }
+.mode svg, .fiche h2 svg { height: 100%; flex: none; border-radius: 13px; box-shadow: 0 0 0 2px var(--filet); } .mode b { flex: 1; text-align: center; padding-right: .35em; }
+/* Avant le lever de rideau, la mer couvre l'île et remplit l'écran. Le bouton n'attend que si le son a besoin d'un geste. */
+.lever { --rond: max(88px, var(--u) * 9); position: absolute; z-index: 3; left: calc(50% - var(--rond) / 2); top: calc(50% - var(--rond) / 2); display: grid; place-items: center; width: var(--rond); height: var(--rond); padding: 0; visibility: hidden; animation: respirer-rond 1.8s ease-in-out infinite; } @keyframes respirer-rond { 50% { transform: scale(1.070); } }
+.lever .ico { width: calc(var(--rond) * .42); height: calc(var(--rond) * .42); margin-left: calc(var(--rond) * .06); } .attend .lever { visibility: visible; }
+:is(.avant, .intro) :is(.coin, .modes) { visibility: hidden; } :is(.avant, .intro) { cursor: pointer; } #accueil:is(.avant, .intro) h1 button { pointer-events: none; }
+#accueil { --pres: translateY(calc((var(--dessous) - var(--dessus)) / 2)) scale(1.550); } .avant .scene { transform: var(--pres); } .intro .scene { animation: reculer 3.900s cubic-bezier(.3, 0, .2, 1); } @keyframes reculer { from { transform: var(--pres); } } .avant :is(.maree, .terre, .surgit, .navire, .lettre) { opacity: 0; }
+.arrive .modes > * { animation: monter .5s cubic-bezier(.2, 1.300, .4, 1) backwards; } .arrive .modes > :nth-child(2) { animation-delay: .08s; } .arrive .modes > :nth-child(3) { animation-delay: .2s; } .arrive .coin { animation: descendre .45s cubic-bezier(.2, 1.300, .4, 1) .1s backwards; }
+@keyframes monter { from { transform: translateY(130px); } } @keyframes descendre { from { transform: translateY(-110px); } }
+
+/* Fenêtres du menu : nouvelle partie, profil, réglages */
+.legere { outline: none; width: min(430px, 94vw); padding: 14px 18px 20px; gap: 14px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, .4), 0 7px 0 var(--hetre2), 0 16px 28px rgba(20, 8, 2, .5); max-height: calc(100dvh - 20px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.legere header { display: flex; align-items: center; justify-content: space-between; height: 44px; } .legere h2 { display: flex; align-items: center; gap: 13px; height: 100%; font-size: 27px; } .legere .fermer { margin: 0 -10px 0 0; }
+.partie, .legere.reglages { width: min(650px, 96vw); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 22px; } .legere > :is(header, .large) { grid-column: 1 / -1; }
+.reglages-partie { display: grid; align-content: start; gap: 14px; } .partie .bots { grid-area: 2 / 2 / 4 / 3; } .lancement { display: grid; align-content: end; gap: 11px; } .lancement .plein { --ep: 6px; min-height: 54px; border-radius: 17px; font-size: 22px; font-weight: 700; } .lancement .note { text-align: center; }
+.mes-pieces { border-radius: 15px; background: #efd9ab; box-shadow: inset 0 2px 4px rgba(74, 42, 18, .3); } .mes-pieces svg { display: block; width: 100%; height: 84px; }
 .fiche fieldset { border: 0; padding: 0; min-width: 0; }
-/* Trois onglets creusés dans la planche ; les pages occupent la même place, et le bouton du bas ne bouge pas */
-.onglets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-bottom: 11px; padding: 4px 4px 8px; border-radius: 16px; background: var(--rainure); box-shadow: inset 0 2px 4px rgba(74, 42, 18, .35); }
-.onglets button { --ep: 4px; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 4px; border-radius: 12px; background: none; font-weight: 600; color: var(--encre2); }
-.onglets [aria-selected="true"] { background-color: var(--creme); color: var(--encre); box-shadow: 0 var(--ep) 0 #c9a874; } .onglets .ico { width: 19px; height: 19px; }
-.pages { display: grid; } .page { grid-area: 1 / 1; display: grid; gap: 9px; align-content: start; transition: opacity .18s; } .page[inert] { opacity: 0; visibility: hidden; }
-.page[data-page="toi"] { gap: 13px; } .page[data-page="reglages"] { gap: 16px; padding: 0 2px; }
-.page legend:not(.sr), .groupe > span { display: block; margin-bottom: 7px; padding: 0; font-size: 17px; font-weight: 600; }
-.variantes, .familles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 9px; padding-bottom: 6px !important; }
-.variante input, .famille input { position: absolute; opacity: 0; }
-.variante span, .famille span { --face: #d8b17a; --tranche: var(--hetre2); --ep: 5px; display: grid; background-color: var(--face); border-radius: 15px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, .32), 0 var(--ep) 0 var(--tranche), 0 calc(var(--ep) + 4px) 9px rgba(20, 8, 2, .4); cursor: pointer; font-weight: 600; line-height: 1.15; }
-.variante span { grid-template-columns: auto 1fr; gap: 0 11px; align-items: center; min-height: 60px; padding: 8px 12px; } .variante .ico { grid-row: 1 / 3; width: 32px; height: 32px; } .variante b { align-self: end; font-size: 18px; font-weight: 600; } .variante small { align-self: start; font-size: 13px; font-weight: 500; }
+.legere legend:not(.sr), .groupe > span { display: block; margin-bottom: 7px; padding: 0; font-size: 17px; font-weight: 600; }
+.familles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 9px; padding-bottom: 6px; }
+.famille input { position: absolute; opacity: 0; }
+.famille span { --face: #d8b17a; --tranche: var(--hetre2); --ep: 5px; display: grid; background-color: var(--face); border-radius: 15px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, .32), 0 var(--ep) 0 var(--tranche), 0 calc(var(--ep) + 4px) 9px rgba(20, 8, 2, .4); cursor: pointer; font-weight: 600; line-height: 1.15; }
 .famille span { gap: 5px; padding: 6px 6px 8px; text-align: center; } .famille svg { width: 100%; border-radius: 10px; background: #efd9ab; }
-:is(.variante, .famille) input:checked + span { --face: var(--oui); --tranche: var(--oui2); color: #fff; }
-:is(.variante, .famille) input:focus-visible + span { outline: 3px solid var(--creme); outline-offset: 2px; }
-.combien { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; } .fiche .combien { padding-left: 11px; } .combien > .ico { width: 25px; height: 25px; margin-top: -5px; } .combien .segments span { font-size: 18px; }
+.famille input:checked + span { --face: var(--oui); --tranche: var(--oui2); color: #fff; }
+.famille input:focus-visible + span { outline: 3px solid var(--creme); outline-offset: 2px; }
+.combien { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; } .combien > .ico { width: 25px; height: 25px; margin-top: -5px; } .combien .segments span { font-size: 18px; }
 .ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 46px; padding: 0 12px; border-radius: 14px; background: var(--rainure); box-shadow: inset 0 2px 4px rgba(74, 42, 18, .35); font-size: 17px; font-weight: 600; text-align: left; }
-.ligne input:not([type]) { width: 150px; height: 34px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--creme); text-align: right; font-size: 17px; }
-.bots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .bots .ligne { padding: 0 10px; gap: 4px; } .bots .ligne:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.ligne input:not([type]) { width: 170px; height: 34px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--creme); text-align: right; font-size: 17px; }
+.bots { display: grid; grid-template-rows: repeat(5, 44px); gap: 8px; } .bots .ligne { min-height: 0; }
 .ligne .qui i { width: 18px; height: 18px; margin-right: 9px; vertical-align: -3px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), 0 2px 0 var(--ct); }
 .points { display: flex; gap: 5px; flex: none; } .points i { width: 13px; height: 13px; border-radius: 50%; background: rgba(110, 62, 22, .3); box-shadow: inset 0 2px 3px rgba(74, 42, 18, .5); }
 .points .plein-point { background: var(--oui); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), 0 2px 0 var(--oui2); }
@@ -399,21 +417,16 @@ output { min-width: 30px; text-align: center; font-size: 24px; font-weight: 700;
 .segments input:checked + span { --face: var(--oui); --tranche: var(--oui2); color: #fff; }
 .bascules .ico { width: 19px; height: 19px; } .bascules [aria-pressed="false"] { --face: var(--fane); --tranche: var(--fane2); color: #6a4a28; }
 .couleurs input:focus-visible + i, .segments input:focus-visible + span { outline: 3px solid var(--creme); outline-offset: 2px; }
-.lancer-partie { --ep: 6px; width: 100%; min-height: 54px; margin-top: 13px; border-radius: 17px; font-size: 22px; font-weight: 700; }
-#accueil.arrive .depart { animation: monter .55s cubic-bezier(.2, 1, .3, 1); } #accueil.arrive .vitrine { animation: paraitre .7s ease-out; }
-@keyframes monter { from { transform: translateY(60px); opacity: 0; } } @keyframes paraitre { from { opacity: 0; transform: scale(1.08); } }
+.installer { --face: #d8b17a; --ep: 6px; display: grid; gap: 1px; width: 100%; padding: 8px 20px; border-radius: 18px; text-align: left; } .installer b { font-size: 18px; }
 
-/* Titre animé */
-#intro { position: fixed; z-index: 70; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 10px; justify-items: center; overflow: hidden; padding: calc(5dvh + env(safe-area-inset-top)) 16px calc(5dvh + env(safe-area-inset-bottom)); background: #5a331b var(--bois) center / 1200px; color: var(--creme); cursor: pointer; -webkit-user-select: none; user-select: none; }
-#intro h2 { position: relative; z-index: 1; font-size: min(118px, 13vw, 17dvh); line-height: 1; white-space: nowrap; text-shadow: 0 .04em 0 #e0b67c, 0 .1em 0 #7d4a1f, 0 .18em .28em rgba(15, 5, 0, .7); }
-#intro .mot, #intro .lettre { display: inline-block; }
-#intro .scene { width: 100%; height: 100%; min-height: 0; will-change: transform; } #intro svg { display: block; width: 100%; height: 100%; overflow: visible; }
-#intro .navire { transform: translate(286px, 339px); } #intro .mouette { transform: translate(-2000px, 0); }
-#intro .terre, #intro .surgit, #intro .tangue { transform-box: fill-box; transform-origin: center; }
-#intro .pied { position: relative; z-index: 1; display: grid; justify-items: center; gap: 16px; } #intro p { font-size: clamp(17px, 2vw, 22px); font-weight: 600; text-align: center; text-shadow: 0 2px 6px #1a0a03; }
-#intro button { --ep: 6px; min-width: 210px; min-height: 56px; border-radius: 18px; font-size: 24px; font-weight: 700; }
-@media (max-aspect-ratio: 1/1) { #intro { grid-template: auto auto auto / minmax(0, 1fr); align-content: center; gap: 3dvh; } #intro .scene { width: 104vw; height: 88vw; } }
-@media (max-height: 520px) { #intro { padding-block: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-bottom)); gap: 4px; } #intro h2 { font-size: min(9vw, 15dvh); } #intro .pied { grid-auto-flow: column; align-items: center; gap: 26px; } #intro button { min-height: 44px; min-width: 150px; font-size: 20px; } }
+@media (min-width: 1400px) and (min-height: 800px) { .legere { zoom: 1.2; } }
+
+/* Le jeu ne se joue que couché : debout, une seule consigne */
+#tourne { display: none; position: fixed; z-index: 90; inset: 0; place-content: center; justify-items: center; gap: 14px; padding: 30px; background: #5a331b var(--bois) center / 800px; color: var(--creme); text-align: center; text-shadow: 0 2px 6px #1a0a03; }
+#tourne svg { width: 210px; filter: drop-shadow(0 12px 12px rgba(20, 8, 2, .55)); } #tourne b { font-size: 27px; line-height: 1.15; } #tourne p { max-width: 270px; font-size: 15px; animation: paraitre 1s 3s backwards; } @keyframes paraitre { from { opacity: 0; } }
+#tourne .tel { transform-origin: 60px 60px; animation: tourner 2.800s ease-in-out infinite; } @keyframes tourner { 0%, 18% { transform: none; } 45%, 82% { transform: rotate(-90deg); } 100% { transform: rotate(-90deg); opacity: 0; } }
+#tourne b + b { display: none; } @media (hover: hover) and (pointer: fine) { #tourne b, #tourne p { display: none; } #tourne b + b { display: block; } }
+@media (orientation: portrait) and (max-width: 999px) { #tourne { display: grid; } #jeu, #accueil, #fenetre { visibility: hidden !important; } #fenetre::backdrop { display: none; } }
 
 .conseil { font-size: 15px; line-height: 1.4; padding: 11px 16px; border-radius: 16px; background: #2c1509c9; color: var(--creme); }
 .conseil small { display: block; margin-top: 5px; font-size: 13px; opacity: .85; }
@@ -446,18 +459,19 @@ output { min-width: 30px; text-align: center; font-size: 24px; font-weight: 700;
   #actions { height: 72px; padding: 9px 11px 14px; } .batir { height: 48px; } .batir > .ico { width: 22px; height: 22px; } .batir.principal { width: 82px; height: 82px; top: -15px; font-size: 13px; gap: 3px; } .batir.principal > .ico { width: 36px; height: 36px; }
   .bandeau { height: 34px; } #consigne { font-size: 16px; padding: 5px 16px; } #annonce { font-size: 15px; }
   .rang { height: 45px; } .rangs { gap: 5px; } #feuille { gap: 9px; padding-block: 11px 13px; }
-  .salle { padding: 18px 40px 26px; } .depart { gap: 16px; } .ligne { min-height: 42px; } #accueil .fiche { padding-top: 12px; }
+  
 }
 @media (min-width: 1000px) and (max-width: 1320px) {
   #joueurs { margin-right: 248px; gap: 6px; } .droite { width: 230px; } .outils { gap: 11px 6px; }
   .siege { padding-right: 34px; } .place-des { width: 28px; gap: 2px; } .place-des .de { width: 19px; height: 19px; } .place-des b { display: none; } .infos { margin-right: -30px; font-size: 14px; } .reserve { width: calc(100% + 30px); }
   footer { gap: 10px; } .avoir { gap: 20px; padding-inline: 12px 18px; } #main { gap: 20px; } .carte-r { width: 42px; height: 42px; } .carte-r .ico { width: 26px; height: 26px; }
   .cote { width: 134px; gap: 6px; } #actions { gap: 9px; padding-inline: 10px; } .batir { font-size: 12px; } .batir.principal { width: 88px; height: 88px; } #cartes { gap: 5px; } .carte-d { min-width: 48px; font-size: 10.500px; }
-  #feuille { width: 262px; } .salle { padding-inline: 34px; grid-template-columns: minmax(0, 1fr) 390px; }
+  #feuille { width: 262px; }
 }
 
-/* ------------------------------------------------------------------ téléphones et petites tablettes
-   Un seul écran, sans défilement : joueurs, plateau, main et commandes. Le reste est dans un tiroir. */
+/* ------------------------------------------------------------------ téléphones et petites tablettes, toujours couchés
+   Le plateau au centre sur toute la hauteur, les joueurs dans les coins du haut, les commandes dans ceux du bas.
+   Le reste est dans un tiroir. */
 @media (max-width: 999px), (max-height: 520px) {
   html, body { height: 100%; overscroll-behavior: none; }
   body { background-attachment: scroll; touch-action: manipulation; }
@@ -498,57 +512,7 @@ output { min-width: 30px; text-align: center; font-size: 24px; font-weight: 700;
   #lancer { padding: 12px 17px; gap: 11px; top: 50%; } #lancer .de { width: 60px; height: 60px; } #lancer b { font-size: 46px; min-width: 56px; }
   #appel { padding: 18px 26px; top: 50%; } #appel b { font-size: 29px; } #appel span { font-size: 16px; }
   .fiche.large { padding: 16px 15px 18px; gap: 10px; } .fiche .deux, .touches { grid-template-columns: 1fr; } .scores th, .scores td { padding: 6px 2px; font-size: 13px; } .scores thead th { font-size: 11.500px; font-weight: 600; } .scores .qui i { margin-right: 4px; } .fiche.large > * { min-width: 0; } dialog { max-width: 96vw; }
-  .salle { padding: calc(18px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); }
-}
-/* Une fois le jeu installé, l'iPhone annonce une hauteur sans la barre d'état et laisse une bande vide en bas :
-   donner au document la hauteur réelle de l'écran suffit à la récupérer */
-@media (display-mode: standalone) and (max-width: 999px), (display-mode: standalone) and (max-height: 520px) { html, body { height: 100lvh; } }
-/* iOS floute le haut des apps web jusqu'à 28 points sous la barre d'état : les joueurs commencent en dessous */
-@media (display-mode: standalone) and (max-width: 999px) and (min-height: 521px) { .jeu { padding-top: calc(28px + env(safe-area-inset-top)); } }
-/* Debout */
-@media (max-width: 999px) and (min-height: 521px) {
-  #joueurs { grid-auto-columns: minmax(0, 1fr); padding-inline: 2px; } .siege, .deplie .siege { position: static; height: 60px; }
-  /* Le nom au centre de la plaque, la rondelle des points accrochée dessous */
-  .entete { height: 36px; justify-content: center; padding: 0 4px; } .entete .nom { font-size: 15px; text-align: center; }
-  .natte.actif .score { --ep: 3px; } .score { position: absolute; left: 50%; top: 27px; min-width: 30px; height: 30px; margin-left: -15px; } .score b { font-size: 20px; } .score i { left: calc(100% - 4px); top: 9px; }
-  .natte.ouverte .infos { position: absolute; left: 0; right: 0; top: 30px; display: grid; grid-template-columns: auto auto; justify-content: space-evenly; gap: 3px 2px; padding: 33px 2px 8px; border-radius: 0 0 14px 14px; }
-  .place-des { left: 0; right: 0; top: 112px; width: auto; height: 26px; visibility: hidden; } /* où atterrissent les dés : la ligne des nouvelles les affiche */
-  .bandeau { z-index: 5; gap: 9px; height: 70px; padding: 0 52px; } .bandeau, #ouvrir-tiroir { transition: transform .18s; } .deplie ~ main .bandeau, .deplie ~ main #ouvrir-tiroir { transform: translateY(56px); }
-  .deplie ~ main #annonce { padding: 4px 13px; background: #2c1509c9; }
-  #consigne { text-wrap: balance; } .lancer { display: flex; gap: 5px; } #annonce .nombre { margin-right: 3px; }
-  footer { flex-direction: column; align-items: stretch; gap: 17px; padding: 12px 8px 15px; }
-  footer::before { content: ""; position: absolute; inset: 0; border-radius: 24px; background: var(--creux); box-shadow: inset 0 3px 7px rgba(10, 3, 0, .6), 0 1px 0 rgba(255, 220, 170, .22); }
-  .avoir, #actions { position: relative; background: none; box-shadow: none; padding: 0; height: auto; }
-  .avoir { order: 2; justify-content: center; gap: 14px; height: 40px; padding-right: 7px; } #main { gap: 28px; } .carte-r { width: 40px; height: 40px; --ep: 4px; } .carte-r .ico { width: 24px; height: 24px; }
-  .avoir:has(#cartes:not(:empty)) #main { gap: 13px; } .avoir:has(#cartes:not(:empty)) .carte-r { width: 36px; height: 36px; } .avoir:has(#cartes:not(:empty)) .carte-r .ico { width: 22px; height: 22px; }
-  .avoir:has(#cartes:not(:empty)) .carte-r b { min-width: 20px; height: 20px; padding: 0 3px; font-size: 13px; right: -7px; } #main { flex: none; } #cartes { padding: 8px 6px 9px 3px; margin-block: -8px -9px; }
-  .avoir:has(#cartes .carte-d:nth-child(3)) { gap: 9px; padding: 0; } .avoir:has(#cartes .carte-d:nth-child(3)) #main { gap: 8px; } .avoir:has(#cartes .carte-d:nth-child(3)) .carte-r { width: 33px; height: 33px; } .avoir:has(#cartes .carte-d:nth-child(3)) #cartes { gap: 4px; }
-  .avoir:has(#cartes .carte-d:nth-child(4)) #main { gap: 5px; } .avoir:has(#cartes .carte-d:nth-child(4)) .carte-r { width: 31px; height: 31px; } .avoir:has(#cartes .carte-d:nth-child(4)) #cartes { gap: 3px; }
-  #actions { gap: 8px; } .cote { width: auto; } .batir.principal { width: 74px; height: 74px; margin: -14px 6px; top: -17px; } .batir.principal > .ico { width: 42px; height: 42px; }
-  /* La planche s'ouvre au-dessus de mes ressources, à la place des commandes : le bac se réduit à une ligne */
-  #feuille { position: fixed; top: auto; left: calc(10px + env(safe-area-inset-left)); bottom: calc(var(--bas) + 80px); max-height: calc(100dvh - 190px); }
-  .avec-feuille #actions { visibility: hidden; } .avec-feuille footer::before { top: 64px; }
-  /* 5 ou 6 joueurs : deux lignes de plaques minces, les points sur la droite. Les compteurs s'ouvrent dessous. */
-  .tablee #joueurs { grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px 8px; }
-  .tablee .siege, .tablee .deplie .siege { grid-column: span 2; height: 33px; } .tablee #joueurs[data-n="5"] .siege:nth-child(n+4) { grid-column: span 3; }
-  .tablee .entete { --ep: 4px; height: 29px; justify-content: space-between; padding: 0 5px 0 10px; border-radius: 10px; } .tablee .natte.actif .entete { --ep: 6px; transform: translateY(-3px); }
-  .tablee .score { position: relative; left: auto; top: auto; min-width: 23px; height: 23px; margin: 0; } .tablee .natte.actif .score { --ep: 3px; } .tablee .score b { font-size: 16px; } .tablee .score i { left: auto; right: calc(100% - 6px); top: -5px; }
-  .tablee .natte.ouverte .infos { top: 24px; display: flex; justify-content: space-between; padding: 12px 5px 3px; border-radius: 0 0 10px 10px; } .tablee .info { font-size: 12.500px; gap: 2px; } .tablee .info .ico { width: 12px; height: 12px; }
-  .tablee .siege { transition: transform .18s; } .tablee .deplie .siege:nth-child(n+4) { transform: translateY(20px); } .tablee .deplie ~ main .bandeau, .tablee .deplie ~ main #ouvrir-tiroir { transform: translateY(42px); }
-  .tablee .place-des { top: 128px; }
-  /* Écran de départ */
-  /* L'île prend la place qui reste au-dessus du titre ; s'il en manque, elle dépasse en haut de l'écran */
-  .salle { grid-template: minmax(calc(70px + env(safe-area-inset-top)), 1fr) auto auto / minmax(0, 480px); justify-content: center; gap: 0; padding-top: 0; padding-bottom: calc(14px + env(safe-area-inset-bottom) * .5); }
-  .vitrine { grid-area: 1 / 1; align-self: end; height: max(250px, 100% - env(safe-area-inset-top) * .6); margin: 0 -11% -8px; }
-  .variante span { padding: 8px 9px; gap: 0 9px; } .variante .ico { width: 28px; height: 28px; } .variante small { font-size: 12.500px; white-space: nowrap; }
-  .bots .ligne { font-size: 16px; } .ligne .qui i { margin-right: 7px; } .points { gap: 4px; } .points i { width: 11px; height: 11px; }
-  .salle > h1 { grid-area: 2 / 1; font-size: min(50px, 13vw); } .depart { grid-area: 3 / 1; align-self: start; gap: 21px; margin-top: 17px; }
-}
-@media (max-width: 374px) and (min-height: 521px) { #consigne { font-size: 15px; padding-inline: 10px; } }
-@media (max-width: 999px) and (min-height: 521px) and (max-width: 359px) { .entete .nom { font-size: 13px; } #consigne { font-size: 14px; padding-inline: 11px; } .couleurs label { width: 28px; } .couleurs i { width: 25px; height: 25px; } #main { gap: 19px; } .onglets .ico { display: none; } .bots .ligne { font-size: 15px; padding: 0 7px; } .ligne .qui i { width: 14px; height: 14px; margin-right: 5px; } .points i { width: 9px; height: 9px; } .points { gap: 3px; } .variante span { padding: 6px 8px; gap: 0 8px; } .variante .ico { width: 24px; height: 24px; } .variante small { font-size: 11.500px; } #accueil .fiche { padding-inline: 9px; } .segments span { font-size: 13px; } }
-@media (max-width: 999px) and (min-height: 521px) and (max-height: 740px) { .depart { gap: 12px; margin-top: 10px; } .page { gap: 6px; } .onglets { margin-bottom: 8px; } .ligne { min-height: 42px; } .variante span { min-height: 52px; } .lancer-partie { margin-top: 9px; min-height: 50px; } }
-/* Couché : le plateau au centre sur toute la hauteur, les joueurs dans les coins du haut, les commandes dans ceux du bas */
-@media (max-height: 520px) {
+
   .jeu { --bas: max(8px, env(safe-area-inset-bottom) - 9px); grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding-top: calc(4px + env(safe-area-inset-top)); }
   main, #joueurs, footer { grid-area: 1 / 1; }
   #joueurs { align-self: start; grid-auto-flow: row; grid-template-columns: 148px 1fr 148px; gap: 6px 0; padding-top: 6px; }
@@ -581,18 +545,22 @@ output { min-width: 30px; text-align: center; font-size: 24px; font-weight: 700;
   /* À 5 ou 6 joueurs, les réponses passent sous les ressources, sur deux colonnes */
   .tablee #feuille:has(.avis) { align-items: start; } .tablee #feuille:has(.avis) .rangs { grid-area: 1 / 1 / 3 / 2; } .tablee #feuille:has(.avis) .suite { display: contents; }
   .tablee #feuille .avis { grid-area: 3 / 1; font-size: 13.500px; gap: 2px 14px; } .tablee #feuille .avis .ico { width: 14px; height: 14px; } .tablee #feuille .avis ~ * { grid-area: 3 / 2; align-self: end; margin-bottom: 5px; } .tablee #feuille .avis ~ .jauge { grid-area: 4 / 1 / 5 / 3; } .tablee #feuille .avis .accepter { min-height: 34px; margin-bottom: 4px; font-size: 13px; padding-inline: 7px; }
-  /* Écran de départ : l'île reste en place, seule la planche défile */
-  .salle { height: 100%; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 390px); gap: 0 14px; padding-block: 0; } .vitrine { margin: 0 0 8px; } .salle > h1 { font-size: min(40px, 5vw); margin-top: 16px; }
-  .depart { align-self: stretch; align-content: safe center; gap: 15px; overflow-y: auto; padding: 14px 6px 24px; scrollbar-width: none; } .lancer-partie { position: sticky; z-index: 1; bottom: -15px; min-height: 46px; }
+  .legere { padding: 9px 16px 15px; gap: 10px; } .legere header { height: 38px; } .legere h2 { font-size: 23px; } .partie, .legere.reglages { gap: 10px 20px; }
+  .bots { grid-template-rows: repeat(5, 38px); gap: 6px; } .legere .segments { gap: 7px; } .legere legend:not(.sr), .groupe > span { margin-bottom: 5px; font-size: 15px; } .famille span { padding: 4px 4px 6px; font-size: 14px; } .famille svg { height: 46px; } .mes-pieces svg { height: 74px; }
 }
-/* Couché dans Safari, barres affichées : il reste à peine 260 points de haut, tout se resserre */
-@media (max-height: 330px) {
+/* Une fois le jeu installé, l'iPhone annonce une hauteur sans la barre d'état et laisse une bande vide en bas :
+   donner au document la hauteur réelle de l'écran suffit à la récupérer */
+@media (display-mode: standalone) and (max-width: 999px), (display-mode: standalone) and (max-height: 520px) { html, body { height: 100lvh; } }
+/* Dans Safari, barres affichées : il reste à peine 260 points de haut, tout se resserre. Jamais dans le jeu installé :
+   l'iPhone y annonce la hauteur sans sa barre d'état, donc moins que la place réelle. */
+@media (max-height: 330px) and (display-mode: browser) {
   .siege { height: 34px; } #joueurs { gap: 5px 0; } .entete { --ep: 4px; height: 29px; border-radius: 10px; } .entete .nom { font-size: 15px; } .natte.actif .entete { --ep: 6px; } .score { min-width: 23px; height: 23px; } .score b { font-size: 16px; }
   .deplie .siege { height: 54px; } .infos { padding: 11px 8px 2px; }
   .bandeau { top: 46px; gap: 5px; } .jeu:has(#joueurs[data-n="4"]) .bandeau { top: 84px; } .deplie ~ main .bandeau { top: 66px; } .jeu:has(#joueurs.deplie[data-n="4"]) .bandeau { top: 122px; } #consigne { font-size: 13px; line-height: 1.15; padding: 5px 9px; border-radius: 13px; } #annonce { font-size: 13px; line-height: 1.2; }
   .place-des { top: 140px; } #ouvrir-tiroir { top: 84px; height: 38px; } .jeu:has(#joueurs.deplie) #ouvrir-tiroir { top: 122px; }
   .avoir { padding: 7px 16px 11px 11px; } #actions { gap: 13px; padding: 7px 9px 11px; } .cote { width: 44px; gap: 8px; } .batir { height: 30px; border-radius: 11px; } .batir > .ico { width: 22px; height: 22px; } .batir.principal { width: 54px; height: 54px; margin-bottom: 11px; } .batir.principal > .ico { width: 31px; height: 31px; }
   .cote:has(> :nth-child(3)) { gap: 6px; } .cote:has(> :nth-child(3)) .batir { height: 19px; border-radius: 8px; } .cote:has(> :nth-child(3)) .ico { width: 16px; height: 16px; }
+  .legere { padding: 5px 14px 12px; gap: 7px; } .legere header { height: 32px; } .partie, .legere.reglages { gap: 7px 18px; } .bots { grid-template-rows: repeat(5, 33px); gap: 5px; } .reglages-partie { gap: 8px; } .lancement { gap: 9px; } .lancement .plein { min-height: 44px; } .segments span, .bascules button { min-height: 35px; } #accueil { --case: 168px; --rang: 46px; } .mode { font-size: 19px; border-radius: 14px; } .legere > .ligne, .reglages-partie .ligne { min-height: 0; height: 38px; } .legere legend:not(.sr), .groupe > span { margin-bottom: 2px; font-size: 14px; } .famille span { padding: 3px 3px 4px; gap: 2px; font-size: 13px; } .famille svg { height: 34px; }
   #feuille { max-height: calc(100% - 50px); } .res { width: 26px; height: 26px; --ep: 3px; } .res .ico { width: 17px; height: 17px; }
 }
 

@@ -14,8 +14,8 @@ import { pause } from './temps.js';
 const S = 100;
 const NS = 'http://www.w3.org/2000/svg';
 const VERBES = { route: 'Route', bateau: 'Bateau', mobile: 'Déplacer ce bateau', colonie: 'Colonie', ville: 'Ville', voleur: 'Voleur', pirate: 'Pirate' };
-// Zone du décor à figer, objets de la table compris : dans les angles du plateau, ou au-dessus et au-dessous.
-const BORDS = { large: [-680, -600, 1360, 1210], haut: [-680, -860, 1360, 1720] };
+// Zone du décor à figer, objets de la table compris.
+const BORDS = [-680, -600, 1360, 1210];
 const INCLINAISON = 15; // degrés de perspective ajoutés à la vue 3D, table comprise
 
 // Le dessin est réglé pour l'île de base, qui s'étend à 4 côtés de tuile du centre. Une île plus grande
@@ -26,11 +26,6 @@ export function agrandir(topo) {
   const plus = { pan: Math.max(0, Math.round((versPan - 4) * S)), haut: Math.max(0, Math.round((versHaut - 4) * S)) };
   return { plus, large: plus.pan / Math.cos(Math.PI / 6), haut: plus.haut };
 }
-// L'archipel des Marins est plus large que haut. Sur un écran en hauteur, on le regarde par le côté : mêmes tuiles,
-// mêmes sommets, axes échangés. Les hexagones reposent alors sur un bord plat au lieu d'une pointe.
-const coucher = (topo) => Object.fromEntries(Object.entries(topo).map(([nom, l]) => [nom, l.map((p) => ({ ...p, x: p.y, y: p.x }))]));
-const TOURNE = Math.PI / 6;
-
 const etendre = ([x, y, l, h], dl, dh) => [x - dl, y - dh, l + 2 * dl, h + 2 * dh];
 
 // Un port : deux passerelles et un jeton. Le symbole suffit, les taux sont dans la fenêtre d'échange.
@@ -60,20 +55,14 @@ function dessinPort(topo, port, vue3d, taille) {
 }
 
 // compact : petit écran, où jetons, ports et pièces sont dessinés plus gros. theme : famille de pièces.
-// surSens : appelé quand l'écran a pivoté et que l'archipel serait mieux dans l'autre sens.
-export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact = false, theme, surSens = null } = {}) {
+export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact = false, theme } = {}) {
   const { terrains, jetons, ports } = etat.plateau;
   const marins = terrains.includes('mer');
-  const enHauteur = () => conteneur.clientWidth < conteneur.clientHeight;
-  const debout = marins && enHauteur();
-  const brute = topologieDe(etat.scenario);
-  const topo = debout ? coucher(brute) : brute;
+  const topo = topologieDe(etat.scenario);
   const terres = topo.hexes.filter((h) => terrains[h.id] !== 'mer');
   const K = vue3d ? PENTE : 1;
-  const { plus: ecarts, large, haut } = agrandir(brute);
-  const plus = { ...ecarts, debout };
+  const { plus, large, haut } = agrandir(topo);
   const grande = plus.haut > 0;
-  const hexa = (r) => (debout ? Array.from({ length: 6 }, (_, i) => { const a = (Math.PI / 3) * i; return `${(r * Math.cos(a)).toFixed(2)},${(r * Math.sin(a)).toFixed(2)}`; }).join(' ') : pointsHex(r));
   const hexaPlat = (r) => coinsCadre(r, plus).map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
   // Sur la grande île, tout est vu de plus loin : pièces, jetons et ports grossissent un peu sur petit écran.
   const loupe = grande && compact ? 1.09 : 1;
@@ -83,11 +72,11 @@ export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact
   const aPlat = vue3d ? `scale(1 ${PENTE})` : '';
   const plan = (contenu, dy = 0) => (vue3d ? `<g transform="translate(0 ${dy}) ${aPlat}">${contenu}</g>` : contenu);
   const brut = (p) => `translate(${(p.x * S).toFixed(2)} ${(p.y * S).toFixed(2)})`;
-  const silhouette = (r, attr) => terres.map((h) => `<g transform="${brut(h)}"><polygon points="${hexa(r)}" ${attr}/></g>`).join('');
+  const silhouette = (r, attr) => terres.map((h) => `<g transform="${brut(h)}"><polygon points="${pointsHex(r)}" ${attr}/></g>`).join('');
   const rivage = `<g opacity=".4">${silhouette(100, 'fill="#8fd0cb" stroke="#8fd0cb" stroke-width="66" stroke-linejoin="round"')}</g>`;
   const plage = (c) => silhouette(100, `fill="${c}" stroke="${c}" stroke-width="24" stroke-linejoin="round"`);
   // Les cases de mer se devinent : c'est là que naviguent les bateaux et le pirate.
-  const cases = topo.hexes.filter((h) => terrains[h.id] === 'mer').map((h) => { const d = dessinMer(h.id); return `<g transform="${brut(h)}">${debout ? `<g transform="rotate(30)">${d.contour}</g>` : d.contour}${d.vagues}</g>`; }).join('');
+  const cases = topo.hexes.filter((h) => terrains[h.id] === 'mer').map((h) => `<g transform="${brut(h)}">${dessinMer(h.id)}</g>`).join('');
   const mer = `<polygon points="${hexaPlat(554)}" fill="url(#mer)"/>${cases}`;
 
   const socle = `<g data-c="accessoires"></g>${vue3d ? `${gradins(plus)}
@@ -101,13 +90,8 @@ export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact
   const pion = (h) => (vue3d ? disque(29, 2.5, '#b39a63', dessinJeton(jetons[h.id])) : `<circle cx="1" cy="2.500" r="30" fill="#0003"/>${dessinJeton(jetons[h.id])}`);
   const auJeton = (h, contenu) => `<g transform="translate(${(h.x * S).toFixed(1)} ${(h.y * S * K - (vue3d ? 3 : 0)).toFixed(1)}) scale(${GRAND})">${contenu}</g>`;
 
-  const [cosT, sinT] = debout ? [Math.cos(TOURNE), Math.sin(TOURNE)] : [1, 0];
-  const pivoter = (x, y) => [x * cosT - y * sinT, x * sinT + y * cosT];
-
   // Des calques superposés : le décor, figé en image dès qu'il ne bouge plus, puis ce qui change.
-  const VUE = debout
-    ? [-512 - haut, -(574 + large) * K - (vue3d ? 14 : 0), 2 * (512 + haut), 2 * (574 + large) * K + (vue3d ? 60 : 0)]
-    : etendre(vue3d ? (compact ? [-600, -470, 1200, 980] : [-590, -480, 1180, 1000]) : (compact ? [-572, -500, 1144, 1000] : [-578, -508, 1156, 1016]), large, haut * K);
+  const VUE = etendre(vue3d ? (compact ? [-600, -470, 1200, 980] : [-590, -480, 1180, 1000]) : (compact ? [-572, -500, 1144, 1000] : [-578, -508, 1156, 1016]), large, haut * K);
   const calque = (nom, contenu) => `<svg class="calque ${nom}" viewBox="${VUE.join(' ')}">${contenu}</svg>`;
   const surIle = (contenu) => `<g transform="translate(0 ${NIVEAU})">${contenu}</g>`;
   conteneur.classList.toggle('vue3d', vue3d);
@@ -116,9 +100,9 @@ export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact
       <filter id="ombre" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="12" stdDeviation="11" flood-color="#120702" flood-opacity=".65"/></filter>
       <filter id="flou" x="-10%" y="-10%" width="120%" height="125%"><feGaussianBlur stdDeviation="13"/></filter>
     </defs><g data-c="socle">${socle}</g>
-    <g data-c="ile"><g data-c="rivage">${cotes}</g>${surIle(`<g data-c="tuiles">${plan(terres.map((h) => `<g transform="${brut(h)}"><g class="tuile" data-hex="${h.id}">${debout ? `<g transform="rotate(30)">${dessinTuile(terrains[h.id], h.id)}</g>` : dessinTuile(terrains[h.id], h.id)}</g></g>`).join(''))}</g>
+    <g data-c="ile"><g data-c="rivage">${cotes}</g>${surIle(`<g data-c="tuiles">${plan(terres.map((h) => `<g transform="${brut(h)}"><g class="tuile" data-hex="${h.id}">${dessinTuile(terrains[h.id], h.id)}</g></g>`).join(''))}</g>
       <g data-c="ports" transform="translate(0 ${-NIVEAU / 2})">${ports.map((p) => dessinPort(topo, p, vue3d, (compact ? 1.2 : 1) * loupe)).join('')}</g>
-      <g data-c="reliefs">${terres.flatMap((h) => objetsTuile(terrains[h.id], h.id).map((o) => { const [x, y] = pivoter(o.x, o.y); return { x: h.x * S + x, y: (h.y * S + y) * K, svg: o.svg }; }))
+      <g data-c="reliefs">${terres.flatMap((h) => objetsTuile(terrains[h.id], h.id).map((o) => ({ x: h.x * S + o.x, y: (h.y * S + o.y) * K, svg: o.svg })))
     .sort((a, b) => a.y - b.y).map((o) => `<g transform="translate(${o.x.toFixed(1)} ${o.y.toFixed(1)})">${o.svg}</g>`).join('')}</g>
       <g data-c="jetons">${topo.hexes.filter((h) => jetons[h.id]).map((h) => auJeton(h, `<g class="jeton">${pion(h)}</g>`)).join('')}</g>`)}</g>`)}
     ${calque('construit', accessoiresMobiles(vue3d, marins) + surIle('<g data-c="marques"></g><g data-c="zones"></g><g data-c="routes" class="pieces"></g><g data-c="batiments" class="pieces"></g>'))}
@@ -141,13 +125,12 @@ export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact
 
   let enEntree = false; // les tuiles arrivent encore : seul le socle peut être figé
   let copie = 0;
-  const bordsDe = (nom) => (debout ? [-(640 + haut), -(700 + large), 2 * (640 + haut), 2 * (700 + large)] : etendre(BORDS[nom], large, haut));
-  let bords = bordsDe('large');
+  const bords = etendre(BORDS, large, haut);
   // Les objets de la table vont là où l'écran laisse de la place.
   function rangerTable() {
-    const demi = (conteneur.clientHeight / 2) / Math.min(conteneur.clientWidth / VUE[2], conteneur.clientHeight / VUE[3]);
-    const { places: l, haut: dessus } = lieux(vue3d, demi, compact && conteneur.clientWidth > conteneur.clientHeight * 1.3, { plus, large, haut: haut * K, marins });
-    bords = bordsDe(dessus ? 'haut' : 'large');
+    const echelle = Math.min(conteneur.clientWidth / VUE[2], conteneur.clientHeight / VUE[3]);
+    const aCote = conteneur.clientWidth / echelle / 2 > 780 + large; // assez de bois visible à droite du plateau
+    const l = lieux(vue3d, compact && aCote, { plus, large, haut: haut * K, marins });
     couche.accessoires.innerHTML = accessoiresFixes(vue3d, l);
     couche.pioche.setAttribute('transform', pose(l.pioche));
     couche.desTable.setAttribute('transform', pose(l.des));
@@ -183,11 +166,10 @@ export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact
     couche.socle.style.visibility = 'hidden';
     decor.classList.toggle('fige', !partiel);
   }
-  // Première apparition, rotation du téléphone, fenêtre redimensionnée.
+  // Première apparition, fenêtre redimensionnée.
   const observateur = new ResizeObserver(() => {
     const t = `${conteneur.clientWidth}x${conteneur.clientHeight}`;
     if (!conteneur.clientWidth || t === taille) return;
-    if (surSens && marins && enHauteur() !== debout) { surSens(); return; } // l'appelant redessine tout
     const premiere = taille === '';
     taille = t;
     cadre.querySelector('.table').style.cssText = dimensionTable();
@@ -290,7 +272,7 @@ export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact
     if (type === 'arete') {
       return `<g ${attr}><line ${segment(id, 0.22)} stroke="transparent" stroke-width="42"/><line class="contour" ${segment(id, 0.25)}/><line class="point" ${segment(id, 0.25)}/></g>`;
     }
-    if (type === 'hex') return `<g ${attr} transform="${xy(topo.hexes[id])} ${aPlat}"><polygon points="${hexa(96)}"/></g>`;
+    if (type === 'hex') return `<g ${attr} transform="${xy(topo.hexes[id])} ${aPlat}"><polygon points="${pointsHex(96)}"/></g>`;
     const v = topo.sommets[id];
     if (objet === 'ville') {
       return `<g ${attr} transform="${xy(v)}"><circle r="34" fill="transparent"/><ellipse class="anneau" rx="33" ry="${33 * K}"/>
@@ -307,7 +289,7 @@ export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact
     const attr = `class="fantome" data-cible="valider:0" role="button" tabindex="0" aria-label="Poser : ${VERBES[objet]}"`;
     if (type === 'hex') { // la pièce du voleur flotte déjà ici : il ne manque que la zone à cliquer
       centreFantome = placeVoleur(id);
-      return `<g ${attr} transform="${xy(topo.hexes[id])} ${aPlat}"><polygon fill="transparent" points="${hexa(96)}"/></g>`;
+      return `<g ${attr} transform="${xy(topo.hexes[id])} ${aPlat}"><polygon fill="transparent" points="${pointsHex(96)}"/></g>`;
     }
     let centre;
     let piece;
@@ -377,7 +359,7 @@ export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact
       const poser = (cle, html) => { if (html !== derniers[cle]) { couche[cle].innerHTML = html; derniers[cle] = html; } };
       const libres = (hex) => cibles.filter((g) => (g.type === 'hex') === hex).map((g) => g.ids
         .filter((id) => !(fantome && fantome.type === g.type && fantome.id === id)).map((id) => dessinerCible(g, id)).join('')).join('');
-      poser('zones', libres(true) + (pose ? `<g transform="${xy(topo.hexes[fantome.id])} ${aPlat}"><polygon class="tuile-choisie" points="${hexa(96)}"/></g>` : '')); // sous les pièces
+      poser('zones', libres(true) + (pose ? `<g transform="${xy(topo.hexes[fantome.id])} ${aPlat}"><polygon class="tuile-choisie" points="${pointsHex(96)}"/></g>` : '')); // sous les pièces
       poser('cibles', libres(false));
       reperes.classList.toggle('vifs', cibles.some((g) => g.type !== 'hex' && !g.discret));
       poser('fantome', fantome ? dessinerFantome(fantome, couleur(0)) : '');
