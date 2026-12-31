@@ -28,7 +28,7 @@
     <div id="outils" class="outils" role="toolbar" aria-label="Affichage et son"></div>
     <div class="barre">
       <label title="Vitesse du jeu"><select id="vitesse" aria-label="Vitesse du jeu"></select></label>
-      <button data-act="aide">Aide</button><button data-act="menu">Accueil</button>
+      <button data-act="aide">Aide</button><button data-act="menu">Accueil</button><button data-act="arreter" id="arreter" hidden>Arrêter</button>
     </div>
     <div id="tour"></div>
     <div id="penurie" role="status" hidden></div>
@@ -41,6 +41,7 @@
   </footer>
 </div>
 <div id="envol" aria-hidden="true"></div>
+<div id="reseau" role="status" hidden></div>
 <div id="tourne" role="alert"><svg viewBox="0 0 120 120" aria-hidden="true"><g class="tel"><rect x="37" y="16" width="46" height="88" rx="9" fill="#fff3dc" stroke="#4a2a12" stroke-width="5"/><rect x="44" y="26" width="32" height="68" rx="3" fill="#3f8f9b"/><path d="M60 42 75 51V69L60 78 45 69V51Z" fill="#a3cd62" stroke="#ecd9ae" stroke-width="4" stroke-linejoin="round"/></g></svg>
   <b>Tourne ton téléphone</b><b>Élargis la fenêtre</b><p>L’écran ne suit pas ? Désactive le verrouillage de la rotation.</p></div>
 <dialog id="fenetre"></dialog>

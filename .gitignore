@@ -5,3 +5,6 @@ Terres d'Estran.html
 .DS_Store
 node_modules/
 .claude/
+# Parties à plusieurs en cours sur cet ordinateur
+salons/
+Sauvegardes/

@@ -3,7 +3,7 @@
   /* Le bois : hêtre clair des planches et des boutons, encre gravée, crème des messages */
   --hetre: #ebc792; --hetre2: #a8733a; --creme: #fff3dc; --encre: #4a2a12; --encre2: #6b4622; --creux: rgba(33, 15, 6, .55); --rainure: rgba(110, 62, 22, .2); --filet: rgba(74, 42, 18, .28);
   /* Les peintures : vert pour avancer et recevoir, rouge pour refuser et donner */
-  --oui: #2f7d49; --oui2: #1a4d2b; --non: #c23a32; --non2: #7c1f1a; --fane: #a27c4e; --fane2: #77552f; --mer: #1f6f80; --moi: #a52f40; --bois: none;
+  --oui: #2f7d49; --oui2: #1a4d2b; --non: #c23a32; --non2: #7c1f1a; --fane: #a27c4e; --fane2: #77552f; --moi: #a52f40; --bois: none;
   --fil: repeating-linear-gradient(91deg, rgba(122, 74, 28, .13) 0 1px, rgba(122, 74, 28, 0) 1px 7px); /* le grain */
   --texte: Fredoka, "Arial Rounded MT Bold", "Avenir Next", system-ui, sans-serif;
   --chiffres: "Avenir Next", Avenir, "Segoe UI", "Helvetica Neue", system-ui, sans-serif; /* numéros des tuiles */
@@ -38,6 +38,8 @@ button:is(.batir, .plein, .accepter, .refuser, .fleche, .carte-d, .entete, .inst
 .droite { position: absolute; z-index: 3; top: 16px; right: 18px; bottom: 146px; width: 256px; display: flex; flex-direction: column; gap: 14px; min-height: 0; pointer-events: none; }
 .droite > * { pointer-events: auto; }
 
+/* Un bot, d'origine ou en relève : sa tête à côté du nom */
+.robot { width: 17px; height: 17px; margin-right: auto; } .tablee .robot { width: 14px; height: 14px; } @media (max-width: 999px) { .tablee .entete { gap: 2px; } .tablee .entete .robot { width: 12px; height: 12px; } .tablee .entete .nom { letter-spacing: -.3px; } }
 /* Joueurs, en haut de l'écran : une plaque à leur couleur, les points sur une rondelle, le reste au toucher */
 #joueurs { position: relative; z-index: 4; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 286px); gap: 10px; margin-right: 274px; padding-top: 4px; pointer-events: none; }
 .siege { position: relative; height: 72px; padding-right: 60px; }
@@ -56,7 +58,6 @@ button:is(.batir, .plein, .accepter, .refuser, .fleche, .carte-d, .entete, .inst
 .info .ico { width: 16px; height: 16px; } .info b { font-weight: 600; }
 .info.titre { background: #f0c75a; color: #3a2400; padding: 0 5px; margin: 0 -5px; }
 .info.alerte { color: #ffb8a6; }
-.infos .gains { display: none; }
 .reserve { display: block; width: 100%; margin-top: 7px; padding: 5px 8px; border-radius: 12px; background: var(--creux); box-shadow: inset 0 3px 7px rgba(10, 3, 0, .6); }
 .reserve text { font: 600 12px var(--texte); fill: var(--creme); }
 .empreinte { fill: none; stroke: #c49b69; stroke-width: 1; stroke-dasharray: 2 2; }
@@ -421,6 +422,20 @@ output { min-width: 30px; text-align: center; font-size: 24px; font-weight: 700;
 
 @media (min-width: 1400px) and (min-height: 800px) { .legere { zoom: 1.2; } }
 
+/* Entre amis */
+.vignette { display: grid; place-items: center; height: 100%; aspect-ratio: 1.390; border-radius: 13px; background: #3f8f9b; color: var(--creme); } .vignette .ico { width: 58%; height: 58%; }
+.modes:has([data-act="amis"]) { --case: max(150px, var(--u) * 15.500); } .modes:has([data-act="amis"]) .mode { font-size: max(18px, var(--u) * 1.700); gap: .4em; padding-inline: 6px 7px; } .modes:has([data-act="amis"]) .mode b { padding: 0; line-height: 1.05; }
+.legere input[name="code"] { width: 110px; margin-left: -6px; text-align: center; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; } .legere .ligne > .plein { min-height: 36px; padding-inline: 18px; --ep: 4px; margin-right: -4px; }
+.invitation { display: grid; align-content: center; justify-items: center; gap: 12px; } .invitation .qr { width: min(210px, 40dvh); } .invitation .plein { width: min(210px, 100%); min-height: 42px; }
+.places { display: grid; gap: 6px; } .places .ligne, .salon .reglages-partie > .ligne { min-height: 36px; font-size: 16px; } .places small { font-size: 13px; opacity: .8; } .places button:disabled { color: inherit; } .absente { opacity: .55; } .salon .places { grid-template-columns: 1fr 1fr; } .salon .reglages-partie { gap: 9px; } .salon fieldset:disabled { opacity: .75; }
+.natte.parti .entete { background-image: linear-gradient(#1a0d0680, #1a0d0680); }
+/* Le temps qui reste fait le tour de la plaque : vert, orange puis rouge pour un tour, orange pour un joueur déconnecté */
+.entete .score { z-index: 3; } /* les points passent devant */
+.chrono { position: absolute; z-index: 2; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); overflow: visible; pointer-events: none; }
+.chrono rect { fill: none; stroke-width: 5; } .principal .chrono { inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); } .principal .chrono rect { stroke-width: 7; }
+.chrono .piste { stroke: #2c1509; stroke-width: 8; } .chrono .reste { stroke: var(--oui); stroke-linecap: round; stroke-dasharray: 1; } .chrono.absence .reste { stroke: #ff9a1f; }
+#reseau { position: fixed; z-index: 80; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); translate: -50% 0; max-width: 90vw; padding: 7px 18px; border-radius: 18px; background: #2c1509f0; color: var(--creme); font-size: 15px; font-weight: 600; text-align: center; box-shadow: 0 5px 14px #0009; pointer-events: none; -webkit-user-select: text; user-select: text; }
+
 /* Le jeu ne se joue que couché : debout, une seule consigne */
 #tourne { display: none; position: fixed; z-index: 90; inset: 0; place-content: center; justify-items: center; gap: 14px; padding: 30px; background: #5a331b var(--bois) center / 800px; color: var(--creme); text-align: center; text-shadow: 0 2px 6px #1a0a03; }
 #tourne svg { width: 210px; filter: drop-shadow(0 12px 12px rgba(20, 8, 2, .55)); } #tourne b { font-size: 27px; line-height: 1.15; } #tourne p { max-width: 270px; font-size: 15px; animation: paraitre 1s 3s backwards; } @keyframes paraitre { from { opacity: 0; } }
@@ -439,9 +454,7 @@ output { min-width: 30px; text-align: center; font-size: 24px; font-weight: 700;
   .tiroir .plus-outils { outline: 3px solid var(--creme); outline-offset: -1px; }
   .barre { flex-wrap: wrap; gap: 11px 8px; } .barre label { flex: 1 0 100%; } .barre button { flex: 1; }
   .outils .reglage { height: 34px; } .outils .reglage:nth-of-type(6) { grid-column: 1 / 3; } .outils .reglage:nth-of-type(7) { grid-column: 3 / 5; }
-}
-/* Marins : l'archipel est large, il se cale à gauche du journal ; route et bateau peuvent se montrer ensemble */
-@media (min-width: 1000px) and (min-height: 521px) {
+  /* Marins : l'archipel est large, il se cale à gauche du journal ; route et bateau peuvent se montrer ensemble */
   .marins main { margin-right: 262px; } .marins .cote { width: 186px; } .marins .cote:has(> :nth-child(3)) .batir { font-size: 12px; letter-spacing: -.2px; }
 }
 @media (min-width: 1000px) and (max-width: 1320px) and (min-height: 521px) { .marins main { margin-right: 236px; } .marins .cote { width: 150px; } .marins .cote:has(> :nth-child(3)) .batir > span { display: none; } }
@@ -476,15 +489,14 @@ output { min-width: 30px; text-align: center; font-size: 24px; font-weight: 700;
   html, body { height: 100%; overscroll-behavior: none; }
   body { background-attachment: scroll; touch-action: manipulation; }
   /* La barre d'accueil de l'iPhone est fine : les bacs descendent un peu plus bas que la zone conseillée */
-  .jeu { --bas: max(8px, env(safe-area-inset-bottom) - 14px); position: fixed; inset: 0; height: auto; gap: 6px;
+  .jeu { position: fixed; inset: 0; height: auto; gap: 6px;
     padding: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) var(--bas) calc(8px + env(safe-area-inset-left)); }
   .batir > span, .carte-d span, .outils .plus-outils { display: none; }
   main { margin: 0; }
-  #joueurs { gap: 8px; margin: 0; } .siege { padding: 0; }
+  #joueurs { margin: 0; } .siege { padding: 0; }
   .infos { cursor: pointer; background: var(--creux); box-shadow: inset 0 3px 7px rgba(10, 3, 0, .6); animation: arriver .18s ease-out; } @keyframes arriver { from { opacity: 0; } }
-  .info { font-size: 14px; gap: 3px; } .info .ico { width: 14px; height: 14px; }
+  .info { gap: 3px; } .info .ico { width: 14px; height: 14px; }
   .info.titre { padding: 0 3px; margin: 0 -3px; }
-  #consigne { font-size: 16px; padding: 7px 16px; }
   /* Nouvelles et dés du tour : à même la table, sous la consigne */
   #annonce { padding: 0 4px; background: none; text-shadow: 0 1px 3px #2c1509; } #annonce.grave, #annonce.erreur { padding: 4px 13px; text-shadow: none; } #annonce { text-align: center; }
   .rond ellipse { stroke-width: 4; } .arete .point { stroke-width: 12; } .arete .contour { stroke-width: 19; } .arete.discret .point { stroke-width: 8; } .arete.discret .contour { stroke-width: 14; }
@@ -494,7 +506,7 @@ output { min-width: 30px; text-align: center; font-size: 24px; font-weight: 700;
   .reperes.vifs { will-change: opacity; animation: battre-doux 1.5s ease-in-out infinite; }
 
   /* Tiroir : vitesse, affichage, son, statistiques et journal */
-  #ouvrir-tiroir { display: grid; place-items: center; position: absolute; z-index: 5; right: 2px; top: 0; width: 46px; height: 44px; }
+  #ouvrir-tiroir { display: grid; place-items: center; position: absolute; z-index: 5; width: 46px; height: 44px; }
   #ouvrir-tiroir .ico { width: 23px; height: 23px; }
   .droite { position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; width: min(330px, 88vw); gap: 15px; padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) 16px; background: #3b2112 var(--bois) center / 700px; box-shadow: -8px 0 30px #000a; transform: translateX(110%); visibility: hidden; transition: transform .3s cubic-bezier(.3, .9, .3, 1), visibility 0s .3s; pointer-events: auto; overflow-y: auto; }
   .tiroir .droite { transform: none; visibility: visible; transition: transform .3s cubic-bezier(.3, .9, .3, 1), visibility 0s; }
@@ -504,7 +516,7 @@ output { min-width: 30px; text-align: center; font-size: 24px; font-weight: 700;
   .cahier { min-height: 190px; }
 
   /* Un seul bac en bas : les commandes en symboles, puis ce que j'ai en main */
-  .batir { height: 46px; } .batir > .ico { width: 26px; height: 26px; }
+  .batir > .ico { width: 26px; height: 26px; }
   .carte-d { flex: 0 1 38px; min-width: 26px; height: 36px; padding: 0; justify-content: center; } .carte-d .ico { width: 23px; height: 23px; }
   .carte-d b { top: -6px; right: -5px; font-size: 11px; line-height: 1; padding: 2px 4px; border-radius: 8px; background: var(--creme); color: var(--encre); }
   .carte-r em { left: -8px; top: -8px; font-size: 12px; padding: 1px 5px; }

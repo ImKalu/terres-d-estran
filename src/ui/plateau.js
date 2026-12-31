@@ -20,7 +20,7 @@ const INCLINAISON = 15; // degrés de perspective ajoutés à la vue 3D, table c
 
 // Le dessin est réglé pour l'île de base, qui s'étend à 4 côtés de tuile du centre. Une île plus grande
 // pousse le cadre, la vue et les objets de la table d'autant ; `plus` et `f` disent de combien.
-export function agrandir(topo) {
+function agrandir(topo) {
   const versPan = Math.max(...topo.sommets.map((s) => s.x * Math.cos(Math.PI / 6) + s.y / 2));
   const versHaut = Math.max(...topo.sommets.map((s) => s.y));
   const plus = { pan: Math.max(0, Math.round((versPan - 4) * S)), haut: Math.max(0, Math.round((versHaut - 4) * S)) };
@@ -55,7 +55,7 @@ function dessinPort(topo, port, vue3d, taille) {
 }
 
 // compact : petit écran, où jetons, ports et pièces sont dessinés plus gros. theme : famille de pièces.
-export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact = false, theme } = {}) {
+export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact = false, theme, moi = 0 } = {}) {
   const { terrains, jetons, ports } = etat.plateau;
   const marins = terrains.includes('mer');
   const topo = topologieDe(etat.scenario);
@@ -362,7 +362,7 @@ export function creerPlateau(conteneur, etat, surChoix, { vue3d = false, compact
       poser('zones', libres(true) + (pose ? `<g transform="${xy(topo.hexes[fantome.id])} ${aPlat}"><polygon class="tuile-choisie" points="${pointsHex(96)}"/></g>` : '')); // sous les pièces
       poser('cibles', libres(false));
       reperes.classList.toggle('vifs', cibles.some((g) => g.type !== 'hex' && !g.discret));
-      poser('fantome', fantome ? dessinerFantome(fantome, couleur(0)) : '');
+      poser('fantome', fantome ? dessinerFantome(fantome, couleur(moi)) : '');
       if (actif) (couche.fantome.querySelector('.fantome') || cadre.querySelector(`.cible[data-cible="${actif}"]`))?.focus({ preventScroll: true });
 
       // Les accessoires de la table suivent la partie : pioche qui baisse, dés du dernier lancer.

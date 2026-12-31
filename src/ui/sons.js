@@ -197,13 +197,4 @@ export function appliquerMusique() {
 export const etatSons = () => ({
   contexte: contexte?.state ?? null, effets: Object.keys(tampons).length,
   musique: musique && { joue: !musique.paused, temps: musique.currentTime, duree: musique.duration, volume: sortieMusique?.gain.value ?? 0 },
-  aller: (t) => { musique.currentTime = t; },
-  niveau: async () => { // niveau réellement envoyé aux haut-parleurs
-    const a = contexte.createAnalyser();
-    sortieMusique.connect(a);
-    await new Promise((r) => { setTimeout(r, 400); });
-    const d = new Float32Array(a.fftSize);
-    a.getFloatTimeDomainData(d);
-    return Math.max(...d.map(Math.abs));
-  },
 });

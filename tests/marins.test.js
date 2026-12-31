@@ -1,6 +1,6 @@
 import test from 'node:test';
 import { L, aleaGraine, assert, ok, refuse, donner, donnerDev, poser, poserRoutes, NOMS, des, anomalies } from './aides.js';
-import { creerPartie, appliquer, vue } from '../src/moteur/moteur.js';
+import { creerPartie, vue } from '../src/moteur/moteur.js';
 import { SCENARIOS, scenarioPour } from '../src/plateau/base.js';
 import { genererPlateau, topologieDe, estRouge } from '../src/plateau/generation.js';
 import { jouerBot } from '../src/bots/pilote.js';
@@ -28,11 +28,12 @@ function traversee(e, j = 0) {
 
 test('archipels : nombre d’îles, tailles, mer et matériel de chaque format', () => {
   const attendu = {
+    marins3g: { iles: { 0: 19, 1: 2, 2: 4, 3: 2 }, mer: 17, ports: 9, or: 2 },
     marins3: { iles: { 0: 14, 1: 2, 2: 4, 3: 2 }, mer: 15, ports: 8, or: 2 },
     marins4: { iles: { 0: 19, 1: 2, 2: 5, 3: 2 }, mer: 16, ports: 9, or: 2 },
     marins6: { iles: { 0: 30, 1: 3, 2: 3, 3: 1, 4: 1, 5: 1, 6: 1 }, mer: 18, ports: 11, or: 3 },
   };
-  assert.deepEqual([2, 3, 4, 5, 6, 7].map((n) => scenarioPour(n, true)), [undefined, 'marins3', 'marins4', 'marins6', 'marins6', undefined]);
+  assert.deepEqual([2, 3, 4, 5, 6, 7].map((n) => scenarioPour(n, true)), [undefined, 'marins3g', 'marins4', 'marins6', 'marins6', undefined]);
   for (const [id, a] of Object.entries(attendu)) {
     const sc = SCENARIOS[id];
     const t = topologieDe(id);
@@ -68,7 +69,7 @@ test('départ : île principale seulement, route ou bateau, voleur et pirate en 
   for (const n of [3, 4, 5, 6]) {
     const e = creer(n, n);
     assert.equal(e.plateau.terrains[e.pirate], 'mer');
-    if (n === 3) assert.equal(e.plateau.jetons[e.voleur], 12); else assert.equal(e.plateau.terrains[e.voleur], 'desert');
+    assert.equal(e.plateau.terrains[e.voleur], 'desert');
     assert.deepEqual(Object.values(e.banque), Array(5).fill(n > 4 ? 24 : 19));
     assert.ok(L.sommetsColonie(e, e.actif).every((s) => L.ileDe(e, s) === 0));
     const j = e.actif;

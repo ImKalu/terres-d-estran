@@ -1,10 +1,9 @@
 // Objets posés sur la table autour du plateau, dans les deux vues. La pioche baisse au fil des
 // achats et les dés montrent le dernier lancer ; le reste est décoratif.
-import { traceIcone, COULEURS_RESSOURCES } from './icones.js';
+import { traceIcone, COULEURS_RESSOURCES, PIPS } from './icones.js';
 import { RESSOURCES, COUTS } from '../moteur/constantes.js';
 import { de3d, carteTable, boussole, PENTE } from './relief.js';
 
-const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const degres = (rad) => (rad * 180) / Math.PI;
 
 // ---------------------------------------------------------------- vus de dessus (vue à plat)

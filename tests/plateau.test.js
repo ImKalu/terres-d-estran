@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { partie, L, aleaGraine, assert, NOMS } from './aides.js';
+import { partie, aleaGraine, assert, NOMS } from './aides.js';
 import { creerPartie } from '../src/moteur/moteur.js';
 import { boucleCotes } from '../src/plateau/topologie.js';
 import { SCENARIO_BASE } from '../src/plateau/base.js';

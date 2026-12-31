@@ -180,6 +180,20 @@ function utilite(ctx, objs, main) {
   return (c[0]?.score || 0) + 0.35 * (c[1]?.score || 0) + 0.004 * taille(main);
 }
 
+// Les n cartes de la banque qui servent le mieux, et la main qu'elles donnent.
+function puiser(ctx, objs, n, biais = () => 1) {
+  const { banque } = ctx.vue;
+  const choix = [];
+  let { main } = ctx;
+  for (let i = 0; i < Math.min(n, taille(banque)); i++) {
+    const possibles = RESSOURCES.filter((r) => banque[r] > choix.filter((x) => x === r).length);
+    const r = meilleur(possibles, (x) => utilite(ctx, objs, { ...main, [x]: main[x] + 1 }) * biais(x));
+    choix.push(r);
+    main = { ...main, [r]: main[r] + 1 };
+  }
+  return { choix, main };
+}
+
 // ---------------------------------------------------------------- agir
 
 // Prochaine action vers un objectif payable, au besoin en passant par la banque.
@@ -194,14 +208,14 @@ function agir(ctx, o) {
   return null;
 }
 
+// Ma ressource la plus en trop, une fois mis de côté ce que coûte mon projet.
+const enTrop = ({ main, taux }, cout) => meilleur(RESSOURCES.filter((r) => main[r] - (cout[r] || 0) >= taux[r]), (r) => (main[r] - (cout[r] || 0)) / taux[r]);
+
 function echangeBanqueUtile(ctx, o) {
-  const { vue, j, main, taux } = ctx;
+  const { vue, j, main } = ctx;
   const manques = RESSOURCES.filter((r) => main[r] < (o.cout[r] || 0) && vue.banque[r] > 0);
   const recoit = meilleur(manques, (r) => (o.cout[r] || 0) - main[r]);
-  const donne = meilleur(
-    RESSOURCES.filter((r) => main[r] - (o.cout[r] || 0) >= taux[r]),
-    (r) => (main[r] - (o.cout[r] || 0)) / taux[r],
-  );
+  const donne = enTrop(ctx, o.cout);
   return recoit && donne ? { type: 'echangerBanque', joueur: j, donne, recoit } : null;
 }
 
@@ -246,7 +260,7 @@ function bateauDeplace(ctx, but) {
 // Personne ne garde longtemps une main trop pleine : le 7 en prendrait la moitié, et la banque se viderait.
 // On achète ce qu'on peut, sinon on change son plus gros tas contre la ressource la plus utile.
 function viderMain(ctx, but, classes) {
-  const { vue, j, main, taux, niveau } = ctx;
+  const { vue, j, main, niveau } = ctx;
   if (taille(main) <= niveau.pleine) return null;
   for (const o of classes) {
     if (o.valeur < 0.15 || !contient(main, o.cout)) continue;
@@ -254,7 +268,7 @@ function viderMain(ctx, but, classes) {
     if (a) return a;
   }
   const garder = but?.cout || {};
-  const donne = meilleur(RESSOURCES.filter((r) => main[r] - (garder[r] || 0) >= taux[r]), (r) => (main[r] - (garder[r] || 0)) / taux[r]);
+  const donne = enTrop(ctx, garder);
   const recoit = meilleur(RESSOURCES.filter((r) => r !== donne && vue.banque[r] > 0), (r) => Math.max(0, (garder[r] || 0) - main[r]) * 10 - main[r] + ctx.poids[r]);
   return donne && recoit ? { type: 'echangerBanque', joueur: j, donne, recoit } : null;
 }
@@ -330,15 +344,8 @@ function jouerCarte(ctx, but, objs) {
   }
 
   if (but && but.T > 0 && L.refusDev(vue, j, 'innovation') === null) {
-    const choix = [];
-    let m = { ...main };
-    for (let i = 0; i < Math.min(2, taille(vue.banque)); i++) {
-      const possibles = RESSOURCES.filter((r) => vue.banque[r] - choix.filter((x) => x === r).length > 0);
-      const r = meilleur(possibles, (x) => utilite(ctx, objs, { ...m, [x]: m[x] + 1 }));
-      choix.push(r);
-      m = { ...m, [r]: m[r] + 1 };
-    }
-    if (classer(ctx, objs, m)[0].T === 0) return { type: 'jouerInnovation', joueur: j, ressources: choix };
+    const { choix, main: apres } = puiser(ctx, objs, 2);
+    if (classer(ctx, objs, apres)[0].T === 0) return { type: 'jouerInnovation', joueur: j, ressources: choix };
   }
 
   if (chevalierUtile(ctx, false)) return { type: 'jouerChevalier', joueur: j };
@@ -497,19 +504,8 @@ function voler(ctx) {
 }
 
 // Une carte au choix par colonie au bord de l'or : celles qui rapprochent le plus du prochain objectif.
-function choisirOr(ctx) {
-  const { vue, j } = ctx;
-  const objs = objectifs(ctx);
-  const choix = [];
-  let main = { ...ctx.main };
-  for (let i = 0; i < Math.min(vue.or[0].n, taille(vue.banque)); i++) {
-    const possibles = RESSOURCES.filter((r) => vue.banque[r] > choix.filter((x) => x === r).length);
-    const r = meilleur(possibles, (x) => utilite(ctx, objs, { ...main, [x]: main[x] + 1 }) * flou(ctx, `or${x}`));
-    choix.push(r);
-    main = { ...main, [r]: main[r] + 1 };
-  }
-  return { type: 'choisirOr', joueur: j, ressources: choix };
-}
+const choisirOr = (ctx) => ({ type: 'choisirOr', joueur: ctx.j,
+  ressources: puiser(ctx, objectifs(ctx), ctx.vue.or[0].n, (r) => flou(ctx, `or${r}`)).choix });
 
 // ---------------------------------------------------------------- mise en place
 

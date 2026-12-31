@@ -50,22 +50,34 @@ sauvegarde ne passe pas d'un appareil à l'autre. Évite d'ouvrir le jeu dans de
   ramène à la partie en cours. En haut à gauche, le profil : nom et couleur. En haut à droite, les réglages : famille de pièces
   (Village, Pêcheurs, Châteaux), vue, son, vitesse. Sur iPhone, le son n'est permis qu'après une touche : l'intro attend donc un appui.
 
+### À plusieurs, chez soi (prototype)
+`npm run serveur` lance un serveur de parties sur cet ordinateur et affiche son adresse. Les appareils du même wifi l'ouvrent,
+touchent **Entre amis**, puis créent un salon ou en rejoignent un par lien, code ou QR code. Des bots complètent la table.
+Chaque action est enregistrée (`salons/`) avant d'être montrée : on peut fermer le jeu ou relancer le serveur sans rien perdre.
+Un joueur déconnecté garde sa place ; au bout d'une minute, un bot joue pour lui jusqu'à son retour.
+Un tour dure 60 secondes, un tour sans dés 15, une réponse demandée par un autre 20 ; le temps s'arrête pendant les animations.
+Il tourne autour de la plaque du joueur. (ou de ton gros bouton) : vert, orange à 20 secondes, rouge et tic-tac à 10. À zéro, le tour se termine sans rien dépenser. `Commandes/Lancer le serveur.command` fait la même
+chose que la commande, d'un double-clic, et relance le serveur s'il s'arrête (son journal est dans `salons/serveur.log`) ;
+`Commandes/Arrêter le serveur.command` le ferme. Quand tous les joueurs sont partis, la partie attend. L'hôte peut l'arrêter depuis le menu ☰.
+
 ## Dossiers
 - `src/plateau/` : description des cinq plateaux en données (cases, îles, terrains, jetons, ports) et tirage au sort
 - `src/moteur/` : règles, sans affichage ; valide chaque action, humaine ou bot
 - `src/bots/` : décisions, trois niveaux réglables dans `niveaux.js`, pilote qui empêche tout blocage
+- `src/serveur/` : salon à plusieurs (`salon.js`, indépendant de la machine) et liaison WebSocket pour Node (`prises.js`)
 - `src/ui/` : dessins, familles de pièces (`themes.js`), panneaux, intro (`intro.js`), animations (`scenes.js`), durées (`temps.js`), sauvegarde
 - `src/ui/police/` : Fredoka, sous licence libre OFL (`OFL.txt`), intégrée au jeu à l'assemblage
 - `src/web/` : icônes, manifeste et fonctionnement hors connexion de la version en ligne
 - `docs/` : version en ligne, produite par l'assemblage et servie par GitHub Pages
 - `sons/jeu/` : sons coupés et harmonisés, `sons/PROVENANCE.md` : leur origine
+- `Commandes/` : raccourcis à double-cliquer sur Mac (jouer, serveur, tests, sauvegarde, publication…)
 - `tests/` : tests des règles et simulations de parties
 - `outils/` : assemblage du fichier unique et lanceur
 
 ## Modifier le jeu (Node 22 ou plus récent, aucune dépendance)
 - `npm test` : tests des règles et des bots
 - `npm run simuler` : 7 800 parties entre bots, de 3 à 6 joueurs, sur l'île et en mer, environ une minute
-- `npm run assembler` : recrée `Terres d'Estran.html` et `docs/` à partir de `src/` et `sons/jeu/`
+- `npm run assembler` : recrée `Terres d'Estran.html` et `docs/` à partir de `src/` et `sons/jeu/`, sans les commentaires ni la mise en forme
 - `python3 outils/preparer-sons.py [nom]` : refait `sons/jeu/`, ou un seul son (fichiers d'origine, numpy, scipy et ffmpeg requis)
 
 ## Les dés
@@ -83,7 +95,7 @@ hasard, ni plus grands ni plus petits. Le repère « moyenne théorique » des s
 ## Marins
 Les règles et les plateaux suivent le premier scénario de l'extension de référence, dans son édition actuelle.
 - **Trois archipels**, dont la forme ne change jamais ; terrains et numéros sont tirés au sort, grande île et petites îles à part.
-  3 joueurs : une île de 14 tuiles et 3 petites (2, 4 et 2). 4 joueurs : 19 tuiles et 3 petites (2, 5 et 2).
+  3 joueurs : une île de 19 tuiles et 3 petites (2, 4 et 2), la grande étant élargie par rapport à l'édition de référence. 4 joueurs : 19 tuiles et 3 petites (2, 5 et 2).
   5 ou 6 joueurs : 30 tuiles et 6 petites (3, 3, 1, 1, 1 et 1). Deux tuiles d'or, trois à 5 ou 6 joueurs, jamais sur un 6 ou un 8.
 - **But :** 14 points, réglable de 10 à 16. On commence sur la grande île, avec une route ou un bateau.
 - **Bateau :** 1 bois et 1 bétail, 15 par joueur, en mer ou le long d'une côte. Une arête porte une route ou un bateau, pas les deux.

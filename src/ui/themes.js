@@ -1,7 +1,7 @@
 // Les familles de pièces : même rôle, même couleur de joueur, dessin différent. Chaque famille existe en deux vues,
 // à plat et en relief. Une colonie ou une ville commence toujours par sa silhouette : la réserve s'en sert d'empreinte.
 import { pieceColonie, pieceVille, traitRoute } from './icones.js';
-import { solide, boite, toit, pointe, sol, nuance, ombre, porte, fenetres, colonie3d, ville3d, route3d, PENTE } from './relief.js';
+import { solide, boite, toit, sol, nuance, ombre, porte, fenetres, colonie3d, ville3d, route3d, PENTE } from './relief.js';
 
 const NOIR = '#1d1712';
 const f1 = (x) => x.toFixed(1);

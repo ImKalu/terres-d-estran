@@ -1,4 +1,4 @@
-// Lance les tests, la simulation ou l'assemblage.
+// Lance les tests, la simulation, l'assemblage ou le serveur de parties à plusieurs.
 // Node refuse les modules situés dans un dossier dont le nom contient « \ » : dans ce cas,
 // on travaille dans une copie temporaire, supprimée ensuite. Le résultat revient dans le projet.
 const { spawnSync } = require('node:child_process');
@@ -12,9 +12,11 @@ const taches = {
   test: (d) => ['--test', ...fs.readdirSync(path.join(d, 'tests')).filter((f) => f.endsWith('.test.js')).map((f) => path.join('tests', f))],
   simuler: () => ['tests/simulation.mjs', ...options],
   assembler: () => ['outils/assembler.mjs', ...options],
+  serveur: () => ['outils/serveur.mjs', ...options],
+  malmener: () => ['tests/banc-multi.mjs', ...options],
 };
 if (!taches[tache]) {
-  console.error('Usage : node outils/lancer.cjs test | simuler | assembler');
+  console.error('Usage : node outils/lancer.cjs test | simuler | assembler | serveur | malmener');
   process.exit(1);
 }
 

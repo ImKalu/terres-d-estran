@@ -21,27 +21,20 @@ import { brancherSons, jouer, varier, appliquerMusique, sonPossible, retenirMusi
 import { brancherInstallation, conseilInstallation, installer as installerJeu } from './installation.js';
 import { THEMES, choix as pieces } from './themes.js';
 import { dessinScene, animerScene } from './intro.js';
+import * as R from './reseau.js';
 import { sauverPartie, chargerPartie, sauverReglages, chargerReglages } from './sauvegarde.js';
 
-const HUMAIN = 0;
+let HUMAIN = 0; // ma place à la table : toujours la première en solo, celle donnée par le serveur à plusieurs
 const $ = (id) => document.getElementById(id);
 const alea = aleaCrypto();
 
 const reglages = {
-  nom: 'Toi', couleur: 'carmin', theme: 'village', marins: false, objectif: 10, objectifMarins: 14, vitesse: 'normale',
+  nom: 'Toi', couleur: 'carmin', theme: 'village', marins: false, joueurs: 4, objectif: 10, objectifMarins: 14, vitesse: 'normale',
   niveaux: ['moyen', 'moyen', 'moyen', 'moyen', 'moyen'], vue3d: false, focus: true, musique: true, effets: true,
   ...chargerReglages(),
 };
 // stats et journal : plié = true. infos (téléphone) et pieces (ordinateur) : ouvert = true.
 reglages.plis = { stats: true, journal: false, infos: false, pieces: {}, ...reglages.plis };
-// Anciens réglages : un bot qui ne jouait pas était au niveau « aucun ». Le nombre de joueurs est maintenant à part.
-if (!reglages.joueurs) {
-  if (reglages.nb === 3 && !reglages.niveaux.includes('aucun')) reglages.niveaux[2] = 'aucun';
-  const absents = D.NOMS_BOTS.filter((_, k) => (reglages.niveaux[k] ?? 'aucun') === 'aucun').length;
-  reglages.joueurs = chargerReglages().niveaux ? Math.max(3, D.NOMS_BOTS.length - absents + 1) : 4;
-}
-delete reglages.nb;
-delete reglages.introVue;
 reglages.niveaux = D.NOMS_BOTS.map((_, i) => (NIVEAUX[reglages.niveaux[i]] ? reglages.niveaux[i] : 'moyen'));
 if (!THEMES[reglages.theme]) reglages.theme = 'village';
 pieces.theme = reglages.theme;
@@ -71,6 +64,9 @@ const facteur = () => VITESSES[reglages.vitesse].facteur;
 const enJeu = () => !$('jeu').hidden;
 
 // ---------------------------------------------------------------- affichage
+
+// À plusieurs, le serveur n'envoie déjà que ce que j'ai le droit de voir.
+const voir = (e) => (e.pioche ? vue(e, HUMAIN) : e);
 
 const dernier = new WeakMap();
 function maj(el, html) {
@@ -123,7 +119,7 @@ function autreVoie(v, arete, objet) {
 
 function rendre() {
   const { meta } = partie;
-  const v = vue(etatVu, HUMAIN); // l'affichage ne voit que ce que l'humain a le droit de voir
+  const v = voir(etatVu); // l'affichage ne voit que ce que l'humain a le droit de voir
   const { plis } = reglages;
   document.documentElement.style.setProperty('--moi', COULEURS_JOUEURS[v.joueurs[HUMAIN].couleur].base);
   plateau.maj(v, ciblesPour(v), ui.fantome);
@@ -140,18 +136,16 @@ function rendre() {
   maj($('main'), P.main(v, HUMAIN));
   maj($('cartes'), P.cartesDev(v, HUMAIN, ui.dev));
   maj($('actions'), P.actions(v, HUMAIN, ui.mode, occupe));
+  poserChronos();
   maj($('consigne'), P.consigne(v, meta, { ...ui, occupe, compact: PETIT.matches }));
-  $('consigne').classList.toggle('a-toi', !occupe && L.joueursAttendus(v).includes(HUMAIN));
   $('jeu').classList.toggle('occupe', occupe);
 
   const feuille = P.feuille(v, meta, ui, { resultat: resultatOffre, attenteOffre: performance.now() - offreDepuis, facteur: facteur() });
   $('feuille').classList.toggle('ouverte', Boolean(feuille));
-  $('jeu').classList.toggle('avec-feuille', Boolean(feuille));
   if (feuille) maj($('feuille'), feuille); // en se refermant, elle garde son contenu le temps de descendre
 
   for (const nom of ['stats', 'journal']) {
     $(nom).hidden = plis[nom];
-    $(`volet-${nom}`).classList.toggle('plie', plis[nom]);
     $(`volet-${nom}`).querySelector('.tete').setAttribute('aria-expanded', String(!plis[nom]));
   }
   if (!plis.stats) maj($('stats'), P.stats(v, HUMAIN));
@@ -165,8 +159,7 @@ function annoncer(html, genre = '') {
   a.className = `${html ? 'visible' : ''} ${genre}`;
   a.innerHTML = html;
   // Une erreur s'efface seule ; une nouvelle de la partie reste jusqu'à la suivante.
-  if (genre === 'erreur') jouer('erreur');
-  if (genre === 'erreur') finErreur = setTimeout(() => annoncer(''), 4500);
+  if (genre === 'erreur') { jouer('erreur'); finErreur = setTimeout(() => annoncer(''), 4500); }
 }
 
 // Grand message au milieu de l'écran, quand c'est à l'humain de jouer. Il ne bloque aucun clic.
@@ -291,7 +284,7 @@ async function changer(etat) {
   clearTimeout(minuterie);
   const avant = partie.etat;
   partie.etat = etat;
-  if (!sauverPartie(partie) && sauvegardeOk) {
+  if (!partie.multi && !sauverPartie(partie) && sauvegardeOk) {
     sauvegardeOk = false;
     annoncer('Ce navigateur refuse la sauvegarde : la partie sera perdue si tu fermes la page.', 'grave');
   }
@@ -299,14 +292,14 @@ async function changer(etat) {
   const moi = sequence;
   const vivant = () => moi === sequence;
   taireAppel();
-  const v = vue(etat, HUMAIN);
+  const v = voir(etat);
   const evenements = v.journal.slice(avant.journal.length);
-  const voir = (t) => evenements.find((ev) => ev.t === t);
-  if (voir('offre')) offreDepuis = performance.now();
-  if (voir('tour')) desVus = null;
+  const trouver = (t) => evenements.find((ev) => ev.t === t);
+  if (trouver('offre')) offreDepuis = performance.now();
+  if (trouver('tour')) desVus = null;
   raconter(v, evenements, avant);
   if (facteur() === 0) {
-    if (voir('des')) { desVus = { j: voir('des').j, des: voir('des').des }; annoncerLancer(voir('des'), voir('production')); }
+    if (trouver('des')) { desVus = { j: trouver('des').j, des: trouver('des').des }; annoncerLancer(trouver('des'), trouver('production')); }
   } else {
     occupe = true;
     // Suivi des constructions : la vue s'approche avant que la pièce adverse ne se pose.
@@ -319,15 +312,15 @@ async function changer(etat) {
       plateau.camera.revenir(1150 * facteur() + 250, 600 * facteur());
     }
     // Le vol et le déplacement du voleur se voient mieux si le plateau est déjà à jour.
-    if (voir('voleur') || voir('pirate') || voir('vol')) etatVu = etat;
+    if (trouver('voleur') || trouver('pirate') || trouver('vol')) etatVu = etat;
     rendre();
     if (evenements.some((ev) => ['des', 'depart', 'vol', 'or'].includes(ev.t))) await jouerScenes(evenements, etat, vivant);
     if (!vivant()) return;
-    if (['echange', 'offreRefusee', 'offreAnnulee'].some(voir) && !(voir('offreRefusee') && P.suiviOffre(v).j === HUMAIN)) {
+    if (['echange', 'offreRefusee', 'offreAnnulee'].some(trouver) && !(trouver('offreRefusee') && P.suiviOffre(v).j === HUMAIN)) {
       etatVu = etat;
       resultatOffre = true;
       rendre();
-      const ev = voir('echange');
+      const ev = trouver('echange');
       if (ev) jouer('carteposee');
       if (ev) envolee([...trajetsLot(ev.donne, ev.j, ev.avec), ...trajetsLot(ev.recoit, ev.avec, ev.j)], facteur());
       await pause(LECTURE_RESULTAT * facteur());
@@ -338,10 +331,10 @@ async function changer(etat) {
   etatVu = etat;
   occupe = false;
   // Mon offre n'a tenté personne : la fenêtre reste ouverte pour en proposer une autre.
-  if (voir('offreRefusee') && P.suiviOffre(v).j === HUMAIN) ui = { ...uiVide(), panneau: 'refusee' };
+  if (trouver('offreRefusee') && P.suiviOffre(v).j === HUMAIN) ui = { ...uiVide(), panneau: 'refusee' };
   rendre();
   if (facteur() > 0 || evenements.some((ev) => ev.j === HUMAIN)) sonner(evenements);
-  const nouveauTour = estMonTour(etat) && (voir('tour') || voir('jumele') || (etat.phase === 'placementColonie' && !estMonTour(avant)));
+  const nouveauTour = estMonTour(etat) && (trouver('tour') || trouver('jumele') || (etat.phase === 'placementColonie' && !estMonTour(avant)));
   if (nouveauTour) { plateau.camera.revenir(0, 450); annoncerMonTour(etat); }
   planifier();
 }
@@ -383,19 +376,22 @@ function installer(p) {
 
 function dessinerPlateau() {
   plateau?.fermer();
-  plateau = creerPlateau($('plateau'), partie.etat, surPlateau, { vue3d: reglages.vue3d, compact: PETIT.matches, theme: reglages.theme });
+  plateau = creerPlateau($('plateau'), partie.etat, surPlateau, { vue3d: reglages.vue3d, compact: PETIT.matches, theme: reglages.theme, moi: HUMAIN });
   approche = false;
 }
 
 function agir(type, details = {}) {
   if (occupe) return false;
-  const r = appliquer(partie.etat, { type, joueur: HUMAIN, ...details }, alea);
+  const r = partie.multi ? { ok: true } : appliquer(partie.etat, { type, joueur: HUMAIN, ...details }, alea);
   if (!r.ok) { annoncer(echapper(r.erreur), 'erreur'); return false; }
   ui = uiVide();
   // La route se pose dans la foulée de la colonie : la vue reste en place entre les deux.
-  const aSuivre = r.etat.phase === 'placementRoute' && r.etat.actif === HUMAIN;
-  if (!aSuivre) quitterApproche(650);
-  changer(r.etat);
+  if (partie.etat.phase !== 'placementColonie') quitterApproche(650);
+  if (partie.multi) { // le serveur décide ; l'écran attend sa réponse avant d'accepter autre chose
+    R.agir({ type, ...details });
+    occupe = true;
+    rendre();
+  } else changer(r.etat);
   return true;
 }
 
@@ -410,7 +406,7 @@ function planifier() {
   }
   const attendus = L.joueursAttendus(etat);
   const bot = attendus.find((j) => j !== HUMAIN);
-  if (bot !== undefined) {
+  if (bot !== undefined && !partie.multi) {
     minuterie = setTimeout(() => {
       const r = jouerBot(partie.etat, bot, meta.niveaux[bot], alea, compteur);
       if (r.incident) console.warn('Bot rattrapé :', r.incident);
@@ -419,7 +415,7 @@ function planifier() {
     return;
   }
   // Offre que je ne peux pas accepter : elle reste affichée le temps d'être lue, puis passe seule.
-  if (etat.phase === 'echange' && etat.offre.de !== HUMAIN && !contient(etat.joueurs[HUMAIN].ressources, etat.offre.recoit)) {
+  if (etat.phase === 'echange' && etat.offre.de !== HUMAIN && attendus.includes(HUMAIN) && !contient(etat.joueurs[HUMAIN].ressources, etat.offre.recoit)) {
     minuterie = setTimeout(() => agir('repondreEchange', { accepte: false }),
       Math.max(0, LECTURE_OFFRE * f - (performance.now() - offreDepuis)));
   }
@@ -455,7 +451,7 @@ function surPlateau(type, id, objet) {
     return;
   }
   if (type !== 'valider') {
-    ui.fantome = { type, id, objet, autre: type === 'arete' ? autreVoie(vue(partie.etat, HUMAIN), id, objet) : null, loin: PETIT.matches && !reglages.focus };
+    ui.fantome = { type, id, objet, autre: type === 'arete' ? autreVoie(voir(partie.etat), id, objet) : null, loin: PETIT.matches && !reglages.focus };
     jouer('clic');
     taireAppel();
     ui.fantomeDepuis = performance.now();
@@ -479,22 +475,23 @@ const ajuster = (cle, val) => {
   ui[cle] = { ...ui[cle], [r]: Math.max(0, (ui[cle][r] || 0) + Number(d)) };
   rendre();
 };
+const boutonsSons = () => { if ($('sons-accueil')) $('sons-accueil').innerHTML = D.bascules(reglages); };
 const memoriser = () => { sauverReglages(reglages); if (partie && enJeu()) rendre(); };
 function basculer(cle) {
   reglages[cle] = !reglages[cle];
   if (cle === 'musique') appliquerMusique();
   memoriser();
-  if ($('sons-accueil')) $('sons-accueil').innerHTML = D.bascules(reglages);
+  boutonsSons();
   jouer('clic');
 }
 
+const regler = (options) => R.envoyer({ t: 'options', options }); // du salon
+const cartesChoisies = () => ({ ressources: Object.entries(ui.lot).flatMap(([r, n]) => Array(n).fill(r)) });
 const COMMANDES = {
-  lancer: () => agir('lancer'),
-  finTour: () => agir('finTour'),
-  passer: () => agir('passer'),
+  ...Object.fromEntries(['lancer', 'finTour', 'passer', 'jouerChevalier', 'jouerRoutes'].map((action) => [action, () => agir(action)])),
   batir(o) {
     if (occupe) return;
-    const refus = P.empechement(vue(partie.etat, HUMAIN), HUMAIN, o);
+    const refus = P.empechement(voir(partie.etat), HUMAIN, o);
     if (refus) { annoncer(refus, 'erreur'); return; }
     if (o === 'developpement') { agir('acheterDev'); return; }
     ui = { ...uiVide(), mode: ui.mode === o ? null : o };
@@ -506,7 +503,6 @@ const COMMANDES = {
     ui = { ...uiVide(), panneau: ui.panneau === 'echange' ? null : 'echange' };
     rendre();
   },
-  annulerMode() { ui = uiVide(); rendre(); },
   fermer() { ui = uiVide(); rendre(); },
   ouvrirDev(t) { ui = { ...uiVide(), dev: ui.dev === t ? null : t }; rendre(); },
   ajuster: (val) => ajuster('lot', val),
@@ -521,14 +517,12 @@ const COMMANDES = {
   reinitialiser() { ui = { ...uiVide(), panneau: 'echange' }; rendre(); },
   versJoueurs: () => agir('proposerEchange', { donne: ui.donne, recoit: ui.recoit }),
   versBanque() {
-    const suite = P.lotsPourBanque(vue(partie.etat, HUMAIN), HUMAIN, ui.donne, ui.recoit) || [];
-    suite.every((x) => agir('echangerBanque', x)); // sans scène, donc enchaînés aussitôt
+    const suite = P.lotsPourBanque(voir(partie.etat), HUMAIN, ui.donne, ui.recoit) || [];
+    suite.every((x) => { if (partie.multi) occupe = false; return agir('echangerBanque', x); }); // sans scène, donc enchaînés aussitôt
   },
-  jouerChevalier: () => agir('jouerChevalier'),
-  jouerRoutes: () => agir('jouerRoutes'),
   monopole: (r) => agir('jouerMonopole', { ressource: r }),
-  choisirOr: () => agir('choisirOr', { ressources: Object.entries(ui.lot).flatMap(([r, n]) => Array(n).fill(r)) }),
-  innovation: () => agir('jouerInnovation', { ressources: Object.entries(ui.lot).flatMap(([r, n]) => Array(n).fill(r)) }),
+  choisirOr: () => agir('choisirOr', cartesChoisies()),
+  innovation: () => agir('jouerInnovation', cartesChoisies()),
   plier(nom) { reglages.plis[nom] = !reglages.plis[nom]; memoriser(); },
   pieces(j) { reglages.plis.pieces[j] = !reglages.plis.pieces[j]; memoriser(); },
   infosJoueurs() { reglages.plis.infos = !reglages.plis.infos; memoriser(); },
@@ -565,7 +559,19 @@ const COMMANDES = {
   voirJoueur(j) { if (!occupe) { ui = { ...uiVide(), joueur: ui.joueur === Number(j) ? null : Number(j) }; rendre(); } },
   installer: () => installerJeu(),
   passerEntree() { sequence += 1; },
-  menu: () => montrerAccueil(),
+  menu() { if (partie?.multi) quitterMulti(); montrerAccueil(); },
+  // Entre amis
+  amis: () => ouvrirAmis(),
+  arreter: () => ouvrir(D.arreter(), (choix) => { if (choix === 'arreter') R.envoyer({ t: 'arreter' }); }),
+  creerSalon: () => rejoindre({ creer: true }),
+  rejoindreSalon: () => rejoindre({ salon: $('fenetre').querySelector('[name="code"]').value.trim().toUpperCase() }),
+  lancerSalon: () => R.envoyer({ t: 'commencer' }),
+  quitterSalon() { R.envoyer({ t: 'quitter' }); oublierSalon(); quitterMulti(); $('fenetre').close(); },
+  sObjectif: (n) => regler({ objectif: Number(n) }),
+  sNiveau: (niveau) => regler({ niveau }),
+  async partager(lien) {
+    try { if (navigator.share) await navigator.share({ title: 'Terres d’Estran', url: lien }); else { await navigator.clipboard.writeText(lien); signaler('Lien copié', 2000); } } catch (err) { if (err.name !== 'AbortError') signaler(lien, 12000); }
+  },
   reprendre() { montrerJeu(); dessinerPlateau(); rendre(); planifier(); },
   aide: () => ouvrir(D.aide()),
 };
@@ -586,7 +592,8 @@ function couperSon() { // coupe tout, ou remet tout
   reglages.effets = !actif;
   appliquerMusique();
   memoriser();
-  if ($('sons-accueil')) $('sons-accueil').innerHTML = D.bascules(reglages); else if (enJeu()) annoncer(actif ? 'Son coupé.' : 'Son activé.');
+  boutonsSons();
+  if (enJeu() && !$('sons-accueil')) annoncer(actif ? 'Son coupé.' : 'Son activé.');
 }
 const RACCOURCIS = {
   ' ': () => { if (ui.fantome) surPlateau('valider'); else cliquer('#actions [data-act="lancer"]'); },
@@ -636,12 +643,14 @@ function ouvrir(html, surFermeture) {
 }
 
 function montrerFin() {
-  ouvrir(D.fin(partie.etat, HUMAIN), (choix) => { if (choix === 'nouvelle') montrerAccueil(); });
+  ouvrir(D.fin(partie.etat, HUMAIN), (choix) => { if (choix !== 'nouvelle') return; if (partie?.multi) R.envoyer({ t: 'rejouer' }); else montrerAccueil(); });
 }
 
 // Une touche sur le bois, autour d'une fenêtre du menu, la referme.
 $('fenetre').addEventListener('click', (ev) => { if (ev.target === $('fenetre') && ev.target.querySelector('.legere')) ev.target.close(''); });
 $('fenetre').addEventListener('input', ({ target: { name, value } }) => {
+  if (name === 'sMode') regler({ marins: value === 'marins' });
+  if (name === 'sJoueurs') regler({ joueurs: Number(value) });
   if (!D.CHAMPS.includes(name)) return;
   if (name === 'nom') reglages.nom = value.trim() || 'Toi';
   else if (name === 'vue') reglages.vue3d = value === '3d';
@@ -699,7 +708,7 @@ function montrerAccueil() {
   $('jeu').hidden = true;
   $('accueil').hidden = false;
   $('accueil').className = 'arrive';
-  $('accueil').innerHTML = D.accueil(reglages, enCours());
+  $('accueil').innerHTML = D.accueil(reglages, enCours(), R.possible);
   dessinerScene();
 }
 
@@ -707,7 +716,6 @@ function montrerAccueil() {
 // Au lancement, il attend que le téléphone soit couché. Le navigateur n'autorise le son qu'après un geste :
 // tant qu'il le refuse, un gros bouton attend au milieu de l'eau. Ensuite, une touche mène droit au menu.
 let intro = null;
-const attendre = (possible, brancher) => new Promise((suite) => { if (possible()) suite(); else brancher(suite); });
 async function montrerIntro(lancement = false) {
   const a = $('accueil');
   if (mouvementReduit() || a.classList.contains('intro')) return;
@@ -715,7 +723,7 @@ async function montrerIntro(lancement = false) {
   a.className = 'avant';
   retenirMusique(true);
   if (lancement) {
-    await attendre(() => !DEBOUT.matches, (suite) => DEBOUT.addEventListener('change', suite, { once: true }));
+    if (DEBOUT.matches) await new Promise((suite) => { DEBOUT.addEventListener('change', suite, { once: true }); });
     if (reglages.effets && !(await sonPossible())) {
       a.classList.add('attend');
       await premierGeste();
@@ -745,16 +753,16 @@ const premierGeste = () => new Promise((suite) => {
   for (const type of ['click', 'keydown']) document.addEventListener(type, geste, true);
 });
 
-async function commencer() {
-  installer(fabriquer());
-  sauverPartie(partie);
+async function commencer(p = fabriquer()) {
+  installer(p);
+  if (!p.multi) sauverPartie(partie);
   montrerJeu();
   dessinerPlateau();
   annoncer('');
   if (facteur() > 0 && !mouvementReduit()) {
     occupe = true;
     rendre();
-    maj($('consigne'), reglages.marins ? 'L’archipel prend forme…' : 'L’île prend forme…');
+    maj($('consigne'), L.marins(partie.etat) ? 'L’archipel prend forme…' : 'L’île prend forme…');
     $('passer').hidden = false;
     const moi = sequence;
     jouer('tuiles');
@@ -763,10 +771,189 @@ async function commencer() {
     if (!enJeu()) return;
     occupe = false;
   }
-  annoncer(`${phrase(vue(etatVu, HUMAIN), etatVu.journal[0], HUMAIN)}`);
+  annoncer(phrase(voir(etatVu), etatVu.journal[0], HUMAIN));
+  entamer();
+}
+function entamer() {
   rendre();
   if (estMonTour(etatVu)) annoncerMonTour(etatVu);
   planifier();
+}
+
+// ---------------------------------------------------------------- à plusieurs
+
+const CLE_SALON = 'terres-estran:salon';
+let salon = null; // dernière annonce du serveur
+let adresse = location.href.split('?')[0];
+let arrivees = []; // états reçus, montrés l'un après l'autre avec leurs scènes
+let enScene = false;
+const salonConnu = () => { try { return localStorage.getItem(CLE_SALON) || ''; } catch { return ''; } };
+const oublierSalon = () => { try { localStorage.removeItem(CLE_SALON); } catch { /* rien à oublier */ } };
+
+let finSignal = null;
+function signaler(texte, ms = 0) {
+  clearTimeout(finSignal);
+  $('reseau').hidden = !texte;
+  $('reseau').textContent = texte;
+  if (ms) finSignal = setTimeout(direPresence, ms);
+}
+// Qui manque, et dans combien de temps un bot joue à sa place.
+let lienOk = true;
+let compteRebours = null;
+let annonceA = 0;
+function direPresence() {
+  clearTimeout(compteRebours);
+  if (!salon) { signaler(''); return; }
+  if (!lienOk) { signaler('Connexion perdue, on te ramène à ta place…'); return; }
+  signaler('');
+  if (!partie?.multi) return;
+  // Parti depuis peu : le temps avant la relève tourne autour de sa plaque. Ensuite, un bot est à sa place.
+  const { meta } = partie;
+  const reste = (j) => salon.places[j].releve - (performance.now() - annonceA);
+  $('arreter').hidden = !salon.hote; // seul l'hôte peut arrêter la partie
+  meta.absents = absents();
+  meta.relais = meta.absents.filter((j) => reste(j) <= 0);
+  const attentes = meta.absents.map(reste).filter((x) => x > 0);
+  if (attentes.length) compteRebours = setTimeout(direPresence, Math.min(...attentes) + 30);
+  if (enJeu() && plateau && !enScene) rendre(); else poserChronos();
+}
+
+// Un trait qui fait le tour de la plaque et se vide dans le sens des aiguilles d'une montre. Il est posé après coup : redessiner une plaque ne le fait pas repartir.
+let chronos = []; // { j, fin, total } : ceux dont le temps court
+// Mes dix dernières secondes s'entendent : tic, tac.
+let horloge = null;
+function ticTac() {
+  clearTimeout(horloge);
+  const c = partie?.multi && chronos.find((x) => x.j === HUMAIN);
+  const reste = c ? c.fin - performance.now() : 0;
+  if (reste <= 0) return;
+  if (reste > 10000) { horloge = setTimeout(ticTac, reste - 10000); return; }
+  const n = Math.ceil(reste / 1000);
+  if (n * 1000 - reste < 200) jouer('tic', { vitesse: n % 2 ? 0.8 : 1, volume: n > 5 ? 0.75 : 1 });
+  horloge = setTimeout(ticTac, reste - (n - 1) * 1000 + 5);
+}
+function poserChronos() {
+  const voulus = new Map();
+  if (partie?.multi && salon) {
+    for (const c of chronos) voulus.set(c.j, { ...c, genre: 'temps' });
+    for (const j of partie.meta.absents ?? []) if (!partie.meta.relais?.includes(j)) voulus.set(j, { fin: annonceA + salon.places[j].releve, total: salon.delai, genre: 'absence' });
+  }
+  // Mon temps tourne autour de mon gros bouton, celui des autres autour de leur nom.
+  const places = [[HUMAIN, document.querySelector('#actions .principal')], ...[...document.querySelectorAll('.siege')]
+    .map((s) => [Number(s.dataset.j), s.querySelector('.entete')]).filter(([j]) => j !== HUMAIN)];
+  for (const [j, place] of places) {
+    if (!place) continue;
+    const c = voulus.get(j);
+    const cle = c ? `${c.genre}${Math.round(c.fin / 200)}` : '';
+    const ancien = place.querySelector('.chrono');
+    if ((ancien?.dataset.cle ?? '') === cle) continue;
+    ancien?.remove();
+    if (!c) continue;
+    place.insertAdjacentHTML('beforeend', `<svg class="chrono ${c.genre}" data-cle="${cle}" aria-hidden="true">${['piste', 'reste'].map((x) => `<rect class="${x}" width="100%" height="100%" rx="${j === HUMAIN ? '50%' : 15}" pathLength="1"/>`).join('')}</svg>`);
+    const trait = place.querySelector('.reste');
+    const anims = [trait.animate([{ strokeDashoffset: 2 }, { strokeDashoffset: 1 }], { duration: c.total, fill: 'forwards' })];
+    if (c.genre === 'temps') { // orange à 20 secondes de la fin, rouge à 10
+      const quand = (s) => Math.max(0, 1 - s * 1000 / c.total);
+      const teintes = [['#2f7d49', 0, quand(20)], ['#f0911c', quand(20), quand(10)], ['#e0342a', quand(10), 1]].filter(([, a, b]) => b > a);
+      anims.push(trait.animate(teintes.flatMap(([stroke, a, b]) => [{ stroke, offset: a }, { stroke, offset: b }]), { duration: c.total, fill: 'forwards' }));
+    }
+    for (const a of anims) a.currentTime = Math.max(0, c.total - (c.fin - performance.now()));
+  }
+}
+
+function ouvrirAmis(code = salonConnu(), erreur = '') { ouvrir(D.amis(reglages, code, erreur)); }
+
+function rejoindre(ou) {
+  const nom = $('fenetre').querySelector('[name="nom"]').value.trim();
+  reglages.nom = nom || 'Toi';
+  sauverReglages(reglages);
+  salon = null;
+  lienOk = true;
+  R.connecter({ nom: nom || 'Joueur', couleur: reglages.couleur, ...ou }, surMessage, (ok) => { lienOk = ok; if (salon) direPresence(); else if (!ok) signaler('Le serveur ne répond pas…'); });
+}
+
+function quitterMulti() {
+  $('arreter').hidden = true;
+  R.fermer();
+  salon = null;
+  arrivees = [];
+  chronos = [];
+  ticTac();
+  direPresence();
+  sequence += 1;
+  HUMAIN = 0;
+  partie = chargerPartie(); // la partie en solo n'a pas bougé
+}
+
+function surMessage(m) {
+  if (m.t === 'adresse') { adresse = m.adresse; if (salon && !salon.enJeu) montrerSalon(); } else if (m.t === 'erreur') {
+    if (partie?.multi) { quitterMulti(); montrerAccueil(); } else { salon = null; signaler(''); }
+    ouvrirAmis(undefined, m.erreur);
+  } else if (m.t === 'salon') {
+    salon = m;
+    annonceA = performance.now();
+    try { localStorage.setItem(CLE_SALON, m.code); } catch { /* il faudra retaper le code */ }
+    direPresence();
+    if (!m.enJeu) montrerSalon();
+  } else if (m.t === 'chrono') {
+    chronos = m.liste.map((c) => ({ ...c, fin: performance.now() + c.reste }));
+    poserChronos();
+    ticTac();
+  } else if (m.t === 'temps') signaler('Temps écoulé', 2500);
+  else if (m.t === 'refus') {
+    if (!partie?.multi) return;
+    if (!R.enSuspens() && !enScene) { occupe = false; rendre(); }
+    annoncer(echapper(m.erreur), 'erreur');
+  } else if (m.t === 'etat') {
+    m.etat.numero = m.n;
+    if (!partie?.multi) entrerMulti(m); else { arrivees.push(m.etat); suivre(); }
+  }
+}
+const absents = () => salon.places.flatMap((p, i) => (p.present ? [] : [i]));
+
+function montrerSalon() {
+  $('arreter').hidden = true;
+  if (partie?.multi) { sequence += 1; partie = chargerPartie(); HUMAIN = 0; arrivees = []; }
+  if (enJeu()) montrerAccueil();
+  ouvrir(D.salon(salon, adresse), () => { if (salon && !salon.enJeu) quitterMulti(); });
+}
+
+async function entrerMulti({ etat, niveaux }) {
+  HUMAIN = salon.moi;
+  $('arreter').hidden = !salon.hote;
+  const f = $('fenetre');
+  f.onclose = null;
+  f.close();
+  const p = { multi: true, etat, meta: { humain: HUMAIN, niveaux, absents: absents(), nomsNiveaux: niveaux.map((n) => (n ? `bot ${NIVEAUX[n].nom.toLowerCase()}` : 'joueur')) } };
+  enScene = true;
+  if (etat.journal.length === 1) await commencer(p);
+  else { installer(p); montrerJeu(); dessinerPlateau(); annoncer(''); entamer(); }
+  enScene = false;
+  if (partie === p) { R.envoyer({ t: 'vu', n: etat.numero }); suivre(); }
+}
+
+// Montre ce qui est arrivé, dans l'ordre. Trop de retard (retour d'une coupure, onglet caché) : on saute à maintenant.
+async function suivre() {
+  if (enScene) return;
+  enScene = true;
+  while (arrivees.length && partie?.multi && enJeu()) {
+    const p = partie;
+    if (!L.joueursAttendus(arrivees.at(-1)).includes(HUMAIN)) ui = { ...uiVide(), joueur: ui.joueur }; // mon temps est passé
+    const nouveau = arrivees.at(-1).journal.length - p.etat.journal.length;
+    if (arrivees.length > 5 || nouveau > 14 || document.hidden || DEBOUT.matches) {
+      const etat = arrivees.at(-1);
+      arrivees = [];
+      const garde = ui;
+      p.etat = etat;
+      installer(p);
+      if (etat.phase === 'defausse') ui = garde; // une défausse en cours de choix n'est pas perdue
+      entamer();
+    } else await changer(arrivees.shift());
+    if (partie !== p) break;
+    R.envoyer({ t: 'vu', n: p.etat.numero });
+  }
+  enScene = false;
+  if (R.enSuspens() && partie?.multi && enJeu()) { occupe = true; rendre(); }
 }
 
 function fabriquer() {
@@ -789,7 +976,7 @@ function demarrer() {
   $('ouvrir-tiroir').innerHTML = icone('menu');
   PETIT.addEventListener('change', () => { if (enJeu()) { dessinerPlateau(); rendre(); } }); // fenêtre redimensionnée
   DEBOUT.addEventListener('change', planifier); // la partie s'arrête debout, et repart couchée
-  window.estran = { sons: etatSons }; // pour les vérifications automatiques
+  window.estran = { sons: etatSons, couper: R.couper, etat: () => partie?.etat }; // pour les vérifications automatiques
   $('vitesse').innerHTML = D.optionsVitesse(reglages.vitesse);
   $('vitesse').addEventListener('change', (ev) => {
     reglages.vitesse = ev.target.value;
@@ -799,6 +986,7 @@ function demarrer() {
   const reprise = chargerPartie();
   if (reprise && reprise.etat.phase !== 'fin') installer(reprise);
   montrerAccueil();
-  montrerIntro(true);
+  const invite = R.possible && new URLSearchParams(location.search).get('salon');
+  montrerIntro(true).then(() => { if (invite) ouvrirAmis(invite.toUpperCase().slice(0, 4)); });
 }
 demarrer();

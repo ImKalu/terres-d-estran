@@ -1,5 +1,5 @@
 // Fait fonctionner le jeu hors connexion. VERSION change à chaque assemblage.
-const VERSION = '4e9b7e592276';
+const VERSION = '074311d341b9';
 const CACHE = `estran-${VERSION}`;
 const ESSENTIEL = ['./', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png', 'icone-512.png'];
 

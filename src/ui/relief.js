@@ -1,6 +1,6 @@
 // Petit moteur de relief pour la vue 3D légère : des solides simples, vus de face et d'en haut,
 // projetés puis dessinés en SVG. Axe x vers la droite, y vers le joueur, z vers le haut.
-import { pieceVoleur, piecePirate } from './icones.js';
+import { pieceVoleur, piecePirate, PIPS } from './icones.js';
 
 export const PENTE = 0.9; // le sol paraît aplati d'autant
 const HAUTEUR = 0.436; // un objet dressé paraît réduit d'autant (sinus du même angle)
@@ -60,7 +60,7 @@ export function toit(w, d, h, couleur, z) {
     { couleur, pts: [[-a, -b, z], [-a, b, z], [-a, 0, t]] },
   ];
 }
-export function pointe(w, h, couleur, z) {
+function pointe(w, h, couleur, z) {
   const a = w / 2 + 2;
   const s = [0, 0, z + h];
   const c = [[-a, -a, z], [a, -a, z], [a, a, z], [-a, a, z]];
@@ -91,7 +91,7 @@ export function route3d(x1, y1, x2, y2, c, z = 0) {
 }
 
 // Jeton ou panneau épais, à peine incliné pour que le chiffre reste bien lisible.
-export const REDRESSE = 0.94;
+const REDRESSE = 0.94;
 export function disque(r, epaisseur, tranche, contenu) {
   const ry = r * REDRESSE;
   return `<ellipse cx="2.500" cy="${epaisseur + 3}" rx="${r}" ry="${ry}" fill="#000" opacity=".28"/>
@@ -101,7 +101,6 @@ export function disque(r, epaisseur, tranche, contenu) {
 
 // ---------------------------------------------------------------- accessoires posés sur la table
 
-const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 export function de3d(valeur, lacet) {
   const a = 40;
   const h = a / 2;
@@ -117,7 +116,7 @@ export function de3d(valeur, lacet) {
     return `<polygon points="${liste(Array.from({ length: 10 }, (_, i) => p(repere[nom](cu + 4 * Math.cos(i * 0.628), cv + 4 * Math.sin(i * 0.628)))))}" fill="#2a211b"/>`;
   };
   return `<ellipse cx="7" cy="6" rx="34" ry="19" fill="#000" opacity=".35"/>${solide(boite(a, a, a, '#fbf4e0'), {
-    lacet, contour: '#a8935f', trait: 1.6, detail: (f, p) => (PIPS[valeurs[f.nom]] || []).map((k) => point(f.nom, k, p)).join(''),
+    lacet, contour: '#a8935f', trait: 1.6, detail: (f, p) => PIPS[valeurs[f.nom]].map((k) => point(f.nom, k, p)).join(''),
   })}`;
 }
 export function carteTable(couleur, lacet, motif = '', epaisseur = 2) {
@@ -137,7 +136,7 @@ export const boussole = `<ellipse cx="6" cy="11" rx="50" ry="37" fill="#000" opa
 const COS30 = Math.cos(Math.PI / 6);
 // Le cadre est un hexagone couché. Sur la grande île, ses pans inclinés reculent de plus.pan et ses bords
 // du haut et du bas de plus.haut ; pour l'île de base, tout est à zéro et l'hexagone est régulier.
-export const PLUS_ZERO = { pan: 0, haut: 0 };
+const PLUS_ZERO = { pan: 0, haut: 0 };
 export function coinsCadre(rayon, plus = PLUS_ZERO) {
   const [pan, haut] = [rayon * COS30 + plus.pan, rayon * COS30 + plus.haut];
   const [cote, coin] = [pan / COS30, (pan - haut / 2) / COS30];

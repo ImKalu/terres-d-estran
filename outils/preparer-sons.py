@@ -205,6 +205,10 @@ def creer():
                               ('do4', .42, 1.6, .7), ('sol4', .42, 1.6, .6), ('mi5', .42, 1.6, .5)]), -18),
         'defaite': (melodie([('la4', 0, .6, .9), ('sol4', .2, .6, .8), ('mi4', .4, .6, .8), ('do4', .62, 1.4, 1)], .4), -21),
     }
+    # Un battement d'horloge : un choc sec sur du bois, avec un éclat de métal. Le « tac » est le même, joué plus grave.
+    t = np.arange(int(.09 * SR)) / SR
+    tic = np.sin(2 * np.pi * 2350 * t) * np.exp(-t * 95) + .6 * np.sin(2 * np.pi * 1130 * t) * np.exp(-t * 70) + .5 * alea.standard_normal(len(t)) * np.exp(-t * 420)
+    sons['tic'] = (piece_resonnante(tic * np.minimum(1, t / .0006), .25, .1), -26)
     voleur = souffle(.75, 250, 1400)
     voleur = poser(voleur / np.abs(voleur).max() * .8, lame(NOTES['do3'], 1.2, .3), .34, .9)
     sons['voleur'] = (piece_resonnante(poser(voleur, lame(NOTES['mib3'], 1.0, .3), .34, .5)), -21)

@@ -14,5 +14,5 @@ sont pas dans le dépôt.
 | `des-long.mp3` | u_qpfzpydtro-dice-142528 |
 | `musique.mp3` | background music (contient deux fois le même enchaînement de 27 min 29) |
 
-Les autres sons de `jeu/` (tour, gain, offre, oui, non, voleur, victoire, défaite, erreur, clic, tuiles, ville)
+Les autres sons de `jeu/` (tour, gain, offre, oui, non, voleur, victoire, défaite, erreur, clic, tic, tuiles, ville)
 sont créés de toutes pièces par `outils/preparer-sons.py`, ainsi que `estran`, l'ambiance de l'intro : vagues, vent et goélands.

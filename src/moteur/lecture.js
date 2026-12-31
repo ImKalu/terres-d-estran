@@ -1,7 +1,6 @@
 // Lecture de la partie : tout ce qui se calcule sans modifier l'état.
 // Ces fonctions acceptent aussi bien l'état complet que la vue filtrée d'un joueur.
 import { topologieDe, NON_PRODUCTIFS } from '../plateau/generation.js';
-import { autreBout } from '../plateau/topologie.js';
 import { SCENARIOS } from '../plateau/base.js';
 import { RESSOURCES, COUTS, contient } from './constantes.js';
 
@@ -61,7 +60,6 @@ function voieConnectee(e, j, a, bateau) {
     return t.sommets[s].aretes.some((x) => x !== a && e.routes[x] === j && estBateau(e, x) === bateau);
   });
 }
-export const routeConnectee = (e, j, a) => voieConnectee(e, j, a, false);
 
 export function sommetsColonie(e, j) {
   const t = topo(e);
@@ -128,7 +126,7 @@ export function victimesPirate(e, j, hex) {
 export const peutPayer = (e, j, objet) => contient(e.joueurs[j].ressources, COUTS[objet]);
 
 // Ce qu'un joueur a de quoi construire tout de suite, avec un emplacement libre et une pièce en réserve.
-export function constructionsPossibles(e, j) {
+function constructionsPossibles(e, j) {
   const { pieces } = e.joueurs[j];
   const libre = {
     route: () => pieces.route > 0 && aretesRoute(e, j).length > 0,

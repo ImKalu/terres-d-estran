@@ -7,6 +7,7 @@
   "scripts": {
     "test": "node outils/lancer.cjs test",
     "simuler": "node outils/lancer.cjs simuler",
-    "assembler": "node outils/lancer.cjs assembler"
+    "assembler": "node outils/lancer.cjs assembler",
+    "serveur": "node outils/lancer.cjs serveur"
   }
 }

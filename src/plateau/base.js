@@ -64,7 +64,17 @@ const MARINS = {
   prime: 2, // points de la première colonie d'un joueur sur chaque petite île
   pieces: { route: 15, bateau: 15, colonie: 5, ville: 4 },
 };
+// À 3 joueurs : la même grande île qu'à 4, pour ne pas s'y marcher dessus, et une tuile de moins au large.
 export const SCENARIO_MARINS_3 = {
+  ...SCENARIO_BASE, ...MARINS,
+  id: 'marins3g',
+  nom: 'L’archipel',
+  joueurs: { min: 3, max: 3 },
+  cases: archipel('MMM~1', 'MMMM~1', 'MMMMM~~', '~MMMM~2~', '~MMM~2~', '~~~~22', '33~~~'),
+  ilots: { terrains: { or: 2, cereales: 1, terre: 2, minerais: 2, betail: 1 }, jetons: [3, 4, 4, 5, 8, 9, 10, 12] },
+};
+// L'archipel à 3 joueurs d'avant, sur 14 tuiles : il ne sert plus qu'à finir les parties déjà commencées.
+export const SCENARIO_MARINS_3_ANCIEN = {
   ...SCENARIO_BASE, ...MARINS,
   id: 'marins3',
   nom: 'L’archipel',
@@ -92,6 +102,6 @@ export const SCENARIO_MARINS_6 = {
   ilots: { terrains: { or: 3, bois: 1, cereales: 1, terre: 2, minerais: 2, betail: 1 }, jetons: [2, 3, 4, 5, 6, 8, 9, 10, 11, 12] },
 };
 
-export const SCENARIOS = Object.fromEntries([SCENARIO_BASE, SCENARIO_GRAND, SCENARIO_MARINS_3, SCENARIO_MARINS_4, SCENARIO_MARINS_6].map((s) => [s.id, s]));
+export const SCENARIOS = Object.fromEntries([SCENARIO_BASE, SCENARIO_GRAND, SCENARIO_MARINS_3, SCENARIO_MARINS_4, SCENARIO_MARINS_6, SCENARIO_MARINS_3_ANCIEN].map((s) => [s.id, s]));
 export const scenarioPour = (nbJoueurs, marins = false) =>
   Object.values(SCENARIOS).find((s) => nbJoueurs >= s.joueurs.min && nbJoueurs <= s.joueurs.max && Boolean(s.marins) === marins)?.id;

@@ -159,8 +159,8 @@ function verifierVictoire(e) {
 // Les règles du jeu de base ne prévoient pas ce cas (fréquent en visant 15 points) :
 // on arrête la partie et le meilleur total l'emporte, avec égalité possible.
 // Tant qu'il reste des cartes à acheter, on patiente beaucoup plus longtemps (simple sécurité).
-export const TOURS_DE_TABLE_BLOQUES = 8;
-export const TOURS_DE_TABLE_SECURITE = 30;
+const TOURS_DE_TABLE_BLOQUES = 8;
+const TOURS_DE_TABLE_SECURITE = 30;
 function verifierSaturation(e) {
   if (e.phase === 'fin') return;
   const patience = e.pioche.length === 0 ? TOURS_DE_TABLE_BLOQUES : TOURS_DE_TABLE_SECURITE;
@@ -251,6 +251,14 @@ function volerParmi(e, j, victimes, alea) {
   finVoleur(e);
 }
 
+function deplacerPion(e, { joueur, hex }, alea, pion, permis, victimes, refus) {
+  exigerTour(e, joueur, 'voleur');
+  exiger(permis(e).includes(hex), refus);
+  e[pion] = hex;
+  noter(e, { t: pion, j: joueur, hex });
+  volerParmi(e, joueur, victimes(e, joueur, hex), alea);
+}
+
 function finVoleur(e) {
   e.victimes = [];
   e.phase = e.phaseRetour;
@@ -268,17 +276,25 @@ function retirerDev(e, j, type) {
 
 const exigerPhase = (e, ...phases) =>
   exiger(phases.includes(e.phase), 'Action impossible à ce moment du tour.');
-
-function exigerActif(e, j) {
+function exigerTour(e, j, ...phases) {
   exiger(e.actif === j, "Ce n'est pas ton tour.");
+  exigerPhase(e, ...phases);
+}
+// n cartes choisies une à une dans la banque : renvoie le lot.
+function choisies(e, ressources, n, message) {
+  exiger(Array.isArray(ressources) && ressources.every(estRessource), 'Ressources invalides.');
+  exiger(ressources.length === n, message);
+  const lot = {};
+  for (const r of ressources) lot[r] = (lot[r] || 0) + 1;
+  exiger(contient(e.banque, lot), "La banque n'a pas ces cartes.");
+  return lot;
 }
 
 // Une route ou un bateau : mêmes moments, mêmes règles, seuls changent le prix et les emplacements.
 function poserVoie(e, joueur, arete, objet) {
   const bateau = objet === 'bateau';
   const un = bateau ? 'un bateau' : 'une route';
-  exigerActif(e, joueur);
-  exigerPhase(e, 'placementRoute', 'principal', 'construction', 'routesGratuites');
+  exigerTour(e, joueur, 'placementRoute', 'principal', 'construction', 'routesGratuites');
   exiger(!bateau || L.marins(e), 'Pas de bateau dans cette partie.');
   const p = e.joueurs[joueur];
   exiger(p.pieces[objet] > 0, `Tu n'as plus de ${objet} en réserve.`);
@@ -315,8 +331,7 @@ function poserVoie(e, joueur, arete, objet) {
 
 const ACTIONS = {
   lancer(e, { joueur }, alea) {
-    exigerActif(e, joueur);
-    exigerPhase(e, 'lancer');
+    exigerTour(e, joueur, 'lancer');
     const des = [1 + alea.entier(6), 1 + alea.entier(6)];
     const total = des[0] + des[1];
     e.des = des;
@@ -338,12 +353,8 @@ const ACTIONS = {
   choisirOr(e, { joueur, ressources }) {
     exigerPhase(e, 'or');
     exiger(e.or[0].j === joueur, "Ce n'est pas à toi de choisir.");
-    exiger(Array.isArray(ressources) && ressources.every(estRessource), 'Ressources invalides.');
     const n = Math.min(e.or[0].n, taille(e.banque));
-    exiger(ressources.length === n, `Choisis ${n} carte${n > 1 ? 's' : ''}.`);
-    const lot = {};
-    for (const r of ressources) lot[r] = (lot[r] || 0) + 1;
-    exiger(contient(e.banque, lot), "La banque n'a pas ces cartes.");
+    const lot = choisies(e, ressources, n, `Choisis ${n} carte${n > 1 ? 's' : ''}.`);
     recevoirBanque(e, joueur, lot);
     noter(e, { t: 'or', j: joueur, lot });
     e.or.shift();
@@ -365,36 +376,19 @@ const ACTIONS = {
     if (Object.keys(e.defausses).length === 0) e.phase = 'voleur';
   },
 
-  deplacerVoleur(e, { joueur, hex }, alea) {
-    exigerActif(e, joueur);
-    exigerPhase(e, 'voleur');
-    exiger(L.hexesVoleur(e).includes(hex), 'Le voleur doit aller sur une autre tuile.');
-    e.voleur = hex;
-    noter(e, { t: 'voleur', j: joueur, hex });
-    volerParmi(e, joueur, L.victimesPossibles(e, joueur, hex), alea);
-  },
-
   // Marins : sur un 7 ou avec un chevalier, on déplace au choix le voleur ou le pirate.
-  deplacerPirate(e, { joueur, hex }, alea) {
-    exigerActif(e, joueur);
-    exigerPhase(e, 'voleur');
-    exiger(L.hexesPirate(e).includes(hex), 'Le pirate doit aller sur une autre case de mer.');
-    e.pirate = hex;
-    noter(e, { t: 'pirate', j: joueur, hex });
-    volerParmi(e, joueur, L.victimesPirate(e, joueur, hex), alea);
-  },
+  deplacerVoleur: (e, action, alea) => deplacerPion(e, action, alea, 'voleur', L.hexesVoleur, L.victimesPossibles, 'Le voleur doit aller sur une autre tuile.'),
+  deplacerPirate: (e, action, alea) => deplacerPion(e, action, alea, 'pirate', L.hexesPirate, L.victimesPirate, 'Le pirate doit aller sur une autre case de mer.'),
 
   voler(e, { joueur, cible }, alea) {
-    exigerActif(e, joueur);
-    exigerPhase(e, 'vol');
+    exigerTour(e, joueur, 'vol');
     exiger(e.victimes.includes(cible), 'Ce joueur ne peut pas être volé.');
     volerCarte(e, joueur, cible, alea);
     finVoleur(e);
   },
 
   construireColonie(e, { joueur, sommet }) {
-    exigerActif(e, joueur);
-    exigerPhase(e, 'placementColonie', 'principal', 'construction');
+    exigerTour(e, joueur, 'placementColonie', 'principal', 'construction');
     const p = e.joueurs[joueur];
     exiger(p.pieces.colonie > 0, "Tu n'as plus de colonie en réserve.");
     const enPlacement = e.phase === 'placementColonie';
@@ -431,8 +425,7 @@ const ACTIONS = {
   construireBateau: (e, { joueur, arete }) => poserVoie(e, joueur, arete, 'bateau'),
 
   deplacerBateau(e, { joueur, de, vers }) {
-    exigerActif(e, joueur);
-    exigerPhase(e, 'principal', 'construction');
+    exigerTour(e, joueur, 'principal', 'construction');
     exiger(!e.bateauDeplace, 'Un seul bateau déplacé par tour.');
     exiger(L.bateauxMobiles(e, joueur).includes(de), 'Ce bateau ne peut pas bouger.');
     exiger(L.destinationsBateau(e, joueur, de).includes(vers), 'Le bateau ne peut pas aller là.');
@@ -446,8 +439,7 @@ const ACTIONS = {
   },
 
   construireVille(e, { joueur, sommet }) {
-    exigerActif(e, joueur);
-    exigerPhase(e, 'principal', 'construction');
+    exigerTour(e, joueur, 'principal', 'construction');
     const p = e.joueurs[joueur];
     exiger(p.pieces.ville > 0, "Tu n'as plus de ville en réserve.");
     exiger(L.peutPayer(e, joueur, 'ville'), 'Ressources insuffisantes pour une ville.');
@@ -460,8 +452,7 @@ const ACTIONS = {
   },
 
   acheterDev(e, { joueur }) {
-    exigerActif(e, joueur);
-    exigerPhase(e, 'principal', 'construction');
+    exigerTour(e, joueur, 'principal', 'construction');
     exiger(e.pioche.length > 0, 'La pioche est vide.');
     exiger(L.peutPayer(e, joueur, 'developpement'), 'Ressources insuffisantes pour une carte développement.');
     payerBanque(e, joueur, COUTS.developpement);
@@ -471,8 +462,7 @@ const ACTIONS = {
   },
 
   echangerBanque(e, { joueur, donne, recoit }) {
-    exigerActif(e, joueur);
-    exigerPhase(e, 'principal', 'construction');
+    exigerTour(e, joueur, 'principal', 'construction');
     exiger(estRessource(donne) && estRessource(recoit), 'Ressource inconnue.');
     exiger(donne !== recoit, 'Impossible de recevoir la ressource donnée.');
     const n = L.tauxBanque(e, joueur)[donne];
@@ -484,8 +474,7 @@ const ACTIONS = {
   },
 
   proposerEchange(e, { joueur, donne, recoit, cibles }) {
-    exigerActif(e, joueur);
-    exigerPhase(e, 'principal');
+    exigerTour(e, joueur, 'principal');
     exiger(lotValide(donne) && lotValide(recoit), 'Échange invalide.');
     exiger(taille(donne) > 0 && taille(recoit) > 0, 'Les dons sont interdits : il faut des cartes des deux côtés.');
     exiger(RESSOURCES.every((r) => !(donne[r] > 0 && recoit[r] > 0)), 'La même ressource ne peut pas être des deux côtés.');
@@ -517,8 +506,7 @@ const ACTIONS = {
   },
 
   conclureEchange(e, { joueur, avec }) {
-    exigerActif(e, joueur);
-    exigerPhase(e, 'echange');
+    exigerTour(e, joueur, 'echange');
     const o = e.offre;
     exiger(o.cibles.includes(avec) && o.reponses[avec] === true, "Ce joueur n'a pas accepté.");
     const moi = e.joueurs[joueur].ressources;
@@ -535,8 +523,7 @@ const ACTIONS = {
   },
 
   annulerEchange(e, { joueur }) {
-    exigerActif(e, joueur);
-    exigerPhase(e, 'echange');
+    exigerTour(e, joueur, 'echange');
     noter(e, { t: 'offreAnnulee', j: joueur });
     e.offre = null;
     e.phase = 'principal';
@@ -562,12 +549,7 @@ const ACTIONS = {
   },
 
   jouerInnovation(e, { joueur, ressources }) {
-    exiger(Array.isArray(ressources) && ressources.every(estRessource), 'Ressources invalides.');
-    const enBanque = taille(e.banque);
-    exiger(ressources.length === Math.min(2, enBanque), 'Choisis deux ressources.');
-    const lot = {};
-    for (const r of ressources) lot[r] = (lot[r] || 0) + 1;
-    exiger(contient(e.banque, lot), "La banque n'a pas ces cartes.");
+    const lot = choisies(e, ressources, Math.min(2, taille(e.banque)), 'Choisis deux ressources.');
     retirerDev(e, joueur, 'innovation');
     recevoirBanque(e, joueur, lot);
     noter(e, { t: 'dev', j: joueur, type: 'innovation', lot });
@@ -590,8 +572,7 @@ const ACTIONS = {
   },
 
   finTour(e, { joueur }) {
-    exigerActif(e, joueur);
-    exigerPhase(e, 'principal');
+    exigerTour(e, joueur, 'principal');
     const { jumeau } = SCENARIOS[e.scenario];
     if (jumeau) ouvrirTourJumele(e, joueur, jumeau);
     else commencerTour(e, (joueur + 1) % e.joueurs.length);
@@ -599,8 +580,7 @@ const ACTIONS = {
 
   // Fin d'un tour jumelé.
   passer(e, { joueur }) {
-    exigerActif(e, joueur);
-    exigerPhase(e, 'construction');
+    exigerTour(e, joueur, 'construction');
     finirTourJumele(e);
   },
 };

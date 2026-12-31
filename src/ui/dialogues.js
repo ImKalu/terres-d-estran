@@ -12,6 +12,7 @@ import { carteCouts } from './accessoires.js';
 import { THEMES } from './themes.js';
 import { SCENARIOS } from '../plateau/base.js';
 import { titre } from './intro.js';
+import { dessinQR } from './qr.js';
 
 export const NOMS_BOTS = ['Maëlle', 'Gaspard', 'Oriane', 'Yann', 'Lise'];
 
@@ -26,7 +27,7 @@ export const bascules = (r) => [['musique', 'note', 'Musique'], ['effets', 'son'
   `<button type="button" data-act="${cle}" aria-pressed="${r[cle]}" title="${nom} : ${r[cle] ? 'activé' : 'coupé'}">${icone(ico)}${nom}</button>`).join('');
 
 // Niveau d'un bot, en points : un appui passe au suivant.
-export const RANGS = ['debutant', 'moyen', 'fort'];
+const RANGS = ['debutant', 'moyen', 'fort'];
 export const niveauSuivant = (n) => RANGS[(RANGS.indexOf(n) + 1) % RANGS.length];
 export const bots = (niveaux, couleurs) => couleurs.map((couleur, i) => {
   const c = COULEURS_JOUEURS[couleur];
@@ -61,11 +62,12 @@ export const boutonProfil = (r) => `<button type="button" class="coin" id="mon-p
 const boutonMode = (mode) => `<button type="button" class="mode" data-act="mode" data-val="${mode}">${carteMode(mode)}<b>${MODES[mode]}</b></button>`;
 
 // Écran de départ : le titre, le plateau, les deux modes, et entre eux la partie en cours. Dans les coins, moi et les réglages.
-export const accueil = (r, reprise) => `<h1><button type="button" data-act="revoirIntro" title="Revoir l’introduction">${titre}</button></h1>
+export const accueil = (r, reprise, amis = false) => `<h1><button type="button" data-act="revoirIntro" title="Revoir l’introduction">${titre}</button></h1>
   <div class="scene" id="scene"></div>
   ${boutonProfil(r)}<button type="button" class="coin" data-act="reglages" aria-label="Réglages" title="Réglages">${icone('engrenage')}</button>
   <nav class="modes" aria-label="Modes de jeu">${boutonMode('ile')}${
-  reprise ? '<button type="button" class="mode reprendre" data-act="reprendre"><b>Reprendre</b></button>' : ''}${boutonMode('marins')}</nav>
+  reprise ? '<button type="button" class="mode reprendre" data-act="reprendre"><b>Reprendre</b></button>' : ''}${boutonMode('marins')}${
+  amis ? `<button type="button" class="mode" data-act="amis"><span class="vignette">${icone('joueurs')}</span><b>Entre amis</b></button>` : ''}</nav>
   <button type="button" class="lever" aria-label="Commencer">${icone('lecture')}</button>`;
 
 // Champs de ces fenêtres : chaque choix s'applique aussitôt.
@@ -84,6 +86,36 @@ export const nouvelle = (r, reprise) => {
     <div class="bots" id="bots" role="group" aria-label="Niveau des bots"></div>
     <div class="lancement"><button class="plein" value="commencer">Commencer</button>${reprise ? `<p class="note">Remplace la partie en cours.</p>` : ''}</div></form>`;
 };
+
+// Entre amis : ouvrir un salon, ou entrer dans celui d'un autre avec son code.
+export const amis = (r, code, erreur = '') => `<form method="dialog" autofocus tabindex="-1" class="fiche legere">${entete('Entre amis')}
+    <label class="ligne"><span>Ton nom</span><input name="nom" maxlength="14" value="${r.nom === 'Toi' ? '' : echapper(r.nom)}" placeholder="Joueur" autocomplete="off" enterkeyhint="done"></label>
+    ${erreur ? `<p class="refus">${echapper(erreur)}</p>` : ''}
+    <button type="button" class="plein" data-act="creerSalon">Créer une partie</button>
+    <div class="ligne"><input name="code" maxlength="4" value="${echapper(code)}" placeholder="CODE" aria-label="Code du salon" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="button" class="plein" data-act="rejoindreSalon">Rejoindre</button></div></form>`;
+
+// Le salon : le lien à partager d'un côté, les places de l'autre. Seul l'hôte règle la partie.
+export function salon(s, adresse) {
+  const { marins, joueurs, niveau } = s.options;
+  const objectif = marins ? s.options.objectifMarins : s.options.objectif;
+  const bloque = s.hote ? '' : 'disabled';
+  const lien = `${adresse}?salon=${s.code}`;
+  const place = (p, i) => { const c = COULEURS_JOUEURS[p.couleur]; return `<div class="ligne ${p.present ? '' : 'absente'}"><span class="qui"><i style="--c:${c.base};--ct:${c.tranche}"></i>${echapper(p.nom)}</span><small>${i === s.moi ? 'toi' : p.present ? '' : 'absent'}</small></div>`; };
+  const bots = Math.max(0, joueurs - s.places.length);
+  return `<form method="dialog" autofocus tabindex="-1" class="fiche legere partie salon">${entete(`${carteMode(marins ? 'marins' : 'ile')}Salon ${s.code}`)}
+    <div class="invitation">${dessinQR(lien)}<button type="button" class="plein second" data-act="partager" data-val="${echapper(lien)}">Partager le lien</button></div>
+    <div class="reglages-partie">
+      <fieldset ${bloque}><legend class="sr">Mode</legend>${segments('sMode', [['ile', MODES.ile], ['marins', MODES.marins]], marins ? 'marins' : 'ile')}</fieldset>
+      <fieldset class="combien" ${bloque}><legend class="sr">Nombre de joueurs, bots compris</legend>${icone('joueurs')}${segments('sJoueurs', [3, 4, 5, 6].map((n) => [n, n]), joueurs)}</fieldset>
+      <div class="ligne"><span>Objectif</span><span class="compteur">${s.hote ? `<button type="button" data-act="sObjectif" data-val="${objectif - 1}" aria-label="Un point de moins">${icone('moins')}</button>` : ''}<output>${objectif}</output>${s.hote ? `<button type="button" data-act="sObjectif" data-val="${objectif + 1}" aria-label="Un point de plus">${icone('plus')}</button>` : '<i></i>'}</span></div>
+      <div class="places">${s.places.map(place).join('')}${bots ? `<button type="button" class="ligne" data-act="sNiveau" data-val="${niveauSuivant(niveau)}" ${bloque} aria-label="Niveau des bots : ${NIVEAUX[niveau].nom}"><span class="qui">${bots} bot${bots > 1 ? 's' : ''}</span><span class="points">${[0, 1, 2].map((k) => `<i class="${RANGS.indexOf(niveau) >= k ? 'plein-point' : ''}"></i>`).join('')}</span></button>` : ''}</div>
+    </div>
+    <div class="duo large"><button type="button" class="plein second" data-act="quitterSalon">Quitter</button>${s.hote ? '<button type="button" class="plein" data-act="lancerSalon">Commencer</button>' : '<button type="button" class="plein" disabled>L’hôte va lancer</button>'}</div></form>`;
+}
+
+export const arreter = () => `<form method="dialog" autofocus tabindex="-1" class="fiche legere">${entete('Arrêter la partie ?')}
+    <p>Elle s’arrête pour tout le monde et ne pourra pas être reprise. Vous revenez tous au salon.</p>
+    <div class="duo"><button class="plein second" value="">Continuer</button><button class="refuser" value="arreter">Arrêter</button></div></form>`;
 
 // Moi : mon nom, ma couleur, et mes pièces telles qu'elles seront sur le plateau.
 export const pieces = (r) => {

@@ -1,6 +1,6 @@
 // Évaluation d'une position du point de vue d'un bot. Aucune distinction humain / bot :
 // un bot ne sait même pas quels adversaires sont humains.
-import { RESSOURCES, CHANCES, COUTS } from '../moteur/constantes.js';
+import { RESSOURCES, CHANCES } from '../moteur/constantes.js';
 import * as L from '../moteur/lecture.js';
 import { autreBout } from '../plateau/topologie.js';
 import { longueurRoute } from '../moteur/routes.js';
@@ -82,7 +82,6 @@ export function attente(main, cout, prod, taux) {
 export const additionner = (...lots) =>
   Object.fromEntries(RESSOURCES.map((r) => [r, lots.reduce((s, l) => s + (l[r] || 0), 0)]));
 export const soustraire = (a, b) => Object.fromEntries(RESSOURCES.map((r) => [r, a[r] - (b[r] || 0)]));
-export const multiplier = (lot, n) => Object.fromEntries(Object.entries(lot).map(([r, x]) => [r, x * n]));
 
 // Plus courts chemins depuis le réseau d'un joueur : sommet -> étapes à poser, chacune { arete, objet: route ou bateau }.
 // On ne passe d'une route à un bateau qu'à travers un de ses bâtiments : chaque sommet se visite par terre et par mer.
@@ -180,5 +179,3 @@ export function prolongement(vue, j, n) {
   }
   return { suite, longueur };
 }
-
-export { COUTS };

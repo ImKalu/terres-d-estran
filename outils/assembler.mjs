@@ -10,6 +10,38 @@ const sortie = path.join(process.env.ESTRAN_SORTIE || racine, "Terres d'Estran.h
 const modules = new Map();
 const enCours = new Set();
 
+// Retire commentaires, retours à la ligne et retraits ; textes, gabarits et expressions régulières restent intacts.
+// Sans danger tant que chaque instruction finit par un point-virgule : sinon, l'analyse à la fin de l'assemblage échoue.
+function alleger(js) {
+  let res = '';
+  let i = 0;
+  const prendre = (motif) => { motif.lastIndex = i; const m = motif.exec(js); if (m) { res += m[0]; i = motif.lastIndex; } return m; };
+  const gabarit = () => { // ce qui suit un ` ou la fin d'un ${…}
+    prendre(/(?:[^`\\$]|\\[^]|\$(?!\{))*(?:`|\$\{)/y);
+    if (res.endsWith('${')) { code('}'); gabarit(); }
+  };
+  function code(fin) {
+    for (let niveau = 0; i < js.length;) {
+      const espace = /(?:\s|\/\/[^\n]*|\/\*[^]*?\*\/)+/y;
+      espace.lastIndex = i;
+      if (espace.test(js)) { i = espace.lastIndex; if (!/[\s;{},([]$/.test(res)) res += ' '; continue; }
+      const c = js[i];
+      if (c === fin && niveau === 0) { res += c; i += 1; return; }
+      if (c === '`') { res += c; i += 1; gabarit(); continue; }
+      if (prendre(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|[\w$]+/y)) continue;
+      if (c === '/' && /(?:[(,=:[!&|?{};+>]|\breturn)\s*$/.test(res) && prendre(/\/(?:[^/\\[\n]|\\.|\[(?:[^\]\\]|\\.)*\])+\/[a-z]*/y)) continue;
+      if (c === '{') niveau += 1;
+      if (c === '}') niveau -= 1;
+      res += c;
+      i += 1;
+    }
+  }
+  code();
+  new Function(res); // lève une erreur si quelque chose s'est cassé
+  return res;
+}
+const allegerStyle = (css) => css.replace(/\/\*(?!POLICE)[^]*?\*\//g, '').replace(/\s+/g, ' ').replace(/ ?([{};]) ?/g, '$1').trim();
+
 function charger(fichier) {
   const id = path.relative(path.join(racine, 'src'), fichier).split(path.sep).join('/');
   if (modules.has(id)) return id;
@@ -31,9 +63,9 @@ function charger(fichier) {
 }
 
 charger(path.join(racine, 'src/ui/app.js'));
-const script = `(() => {\n'use strict';\nconst __m = {};\n${[...modules.values()].join('\n')}\n})();`.replace(/<\/script/gi, '<\\/script');
+const script = `(() => {\n'use strict';\nconst __m = {};\n${[...modules.values()].map(alleger).join('\n')}\n})();`.replace(/<\/script/gi, '<\\/script');
 const base = fs.readFileSync(path.join(racine, 'src/ui/page.html'), 'utf8')
-  .replace('/*STYLE*/', () => fs.readFileSync(path.join(racine, 'src/ui/style.css'), 'utf8'))
+  .replace('/*STYLE*/', () => allegerStyle(fs.readFileSync(path.join(racine, 'src/ui/style.css'), 'utf8')))
   .replace('/*POLICE*/', () => fs.readFileSync(path.join(racine, 'src/ui/police/fredoka.woff2')).toString('base64'))
   .replace('/*SCRIPT*/', () => script);
 const externes = base.replaceAll('http://www.w3.org/2000/svg', '').match(/https?:\/\/[^\s"')]+/g);

@@ -1,6 +1,6 @@
 // Estimation des mains adverses, à partir des seuls événements publics du journal.
 // Une carte volée inconnue est répartie selon ce que la victime avait probablement.
-import { RESSOURCES, COUTS, lotVide } from '../moteur/constantes.js';
+import { RESSOURCES, COUTS, lotVide, taille } from '../moteur/constantes.js';
 
 export function estimerMains(vue) {
   const mains = vue.joueurs.map(lotVide);
@@ -31,26 +31,19 @@ export function estimerMains(vue) {
         break;
       case 'defausse': bouger(ev.j, ev.cartes, -1); break;
       case 'vol': {
-        if (ev.prive) {
-          bouger(ev.cible, { [ev.prive.ressource]: 1 }, -1);
-          bouger(ev.j, { [ev.prive.ressource]: 1 }, 1);
-        } else {
-          const main = mains[ev.cible];
-          const total = RESSOURCES.reduce((s, r) => s + main[r], 0);
-          if (total <= 0) break;
-          const part = Object.fromEntries(RESSOURCES.map((r) => [r, main[r] / total]));
-          bouger(ev.cible, part, -1);
-          bouger(ev.j, part, 1);
-        }
+        const main = mains[ev.cible];
+        const total = taille(main);
+        if (!ev.prive && total <= 0) break;
+        const part = ev.prive ? { [ev.prive.ressource]: 1 } : Object.fromEntries(RESSOURCES.map((r) => [r, main[r] / total]));
+        bouger(ev.cible, part, -1);
+        bouger(ev.j, part, 1);
         break;
       }
       case 'dev':
         if (ev.type === 'innovation') bouger(ev.j, ev.lot, 1);
-        if (ev.type === 'monopole') {
-          for (const [j, n] of Object.entries(ev.pris)) {
-            mains[j][ev.ressource] = 0;
-            mains[ev.j][ev.ressource] += n;
-          }
+        for (const [j, n] of Object.entries(ev.pris ?? {})) { // monopole
+          mains[j][ev.ressource] = 0;
+          mains[ev.j][ev.ressource] += n;
         }
         break;
       default:
@@ -59,7 +52,7 @@ export function estimerMains(vue) {
   // Recalage sur le nombre de cartes réellement visible.
   return mains.map((main, j) => {
     if (vue.joueurs[j].ressources) return { ...vue.joueurs[j].ressources };
-    const total = RESSOURCES.reduce((s, r) => s + main[r], 0);
+    const total = taille(main);
     const vrai = vue.joueurs[j].nbCartes;
     if (total <= 0) return Object.fromEntries(RESSOURCES.map((r) => [r, vrai / 5]));
     return Object.fromEntries(RESSOURCES.map((r) => [r, (main[r] * vrai) / total]));
